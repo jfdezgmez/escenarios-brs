@@ -1,0 +1,21 @@
+#!/bin/bash
+# Nodo "internet": simula la red del operador y da salida real a Internet.
+#  - Une todos los puertos de datos (eth1, eth2...) en un bridge br0 con la IP indicada.
+#  - Hace NAT (MASQUERADE) hacia eth0, la red de gestión de Containerlab, que sí sale a Internet.
+#
+# Uso: lab-internet 192.168.200.1/24
+set -e
+ADDR="${1:?Uso: lab-internet <ip/prefijo>}"
+
+ip link add br0 type bridge 2>/dev/null || true
+ip link set br0 up
+for ruta in /sys/class/net/eth*; do
+    i=${ruta##*/}
+    [ "$i" = eth0 ] && continue          # eth0 = gestión, sale a Internet
+    ip link set "$i" master br0
+    ip link set "$i" up
+done
+ip addr add "$ADDR" dev br0
+sysctl -qw net.ipv4.ip_forward=1
+iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+echo "[lab-internet] $ADDR en br0, NAT hacia eth0"

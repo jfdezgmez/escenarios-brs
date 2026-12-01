@@ -1,0 +1,8 @@
+#!/bin/bash
+# Prepara un nodo Linux para actuar como router (puerta de enlace):
+#  - activa el reenvío de paquetes IPv4 (net.ipv4.ip_forward=1)
+#  - desactiva el envío de ICMP Redirect, que aparece cuando un router reenvía un
+#    paquete por la misma interfaz por la que entró (ver práctica de Subnetting)
+sysctl -qw net.ipv4.ip_forward=1
+for f in /proc/sys/net/ipv4/conf/*/send_redirects; do echo 0 > "$f"; done
+echo "[lab-router] reenvío IPv4 activado, ICMP redirects desactivados"

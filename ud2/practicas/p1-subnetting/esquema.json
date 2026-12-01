@@ -1,0 +1,134 @@
+{
+  "titulo": "Práctica 1 · Subnetting de 10.10.10.0/24",
+  "lienzo": [1060, 790],
+  "zonas": [
+    {"x": 20,  "y": 15,  "w": 300, "h": 280, "etiqueta": "Administración", "color": "azul"},
+    {"x": 340, "y": 15,  "w": 300, "h": 280, "etiqueta": "Dirección", "color": "verde"},
+    {"x": 660, "y": 15,  "w": 380, "h": 280, "etiqueta": "SAT", "color": "naranja"},
+    {"x": 760, "y": 420, "w": 280, "h": 355, "etiqueta": "DMZ", "color": "rojo"}
+  ],
+  "nodos": {
+    "adm1":       {"tipo": "host",   "x": 90,  "y": 75},
+    "adm100":     {"tipo": "host",   "x": 240, "y": 75},
+    "dir1":       {"tipo": "host",   "x": 410, "y": 75},
+    "dir5":       {"tipo": "host",   "x": 560, "y": 75},
+    "sat1":       {"tipo": "host",   "x": 750, "y": 75},
+    "sat20":      {"tipo": "host",   "x": 940, "y": 75},
+    "sw-adm":     {"tipo": "switch", "x": 165, "y": 245},
+    "sw-dir":     {"tipo": "switch", "x": 485, "y": 245},
+    "sw-sat":     {"tipo": "switch", "x": 845, "y": 245},
+    "sw-troncal": {"tipo": "switch", "x": 485, "y": 380},
+    "rl":         {"tipo": "router", "x": 330, "y": 500, "etiqueta": "RL"},
+    "rdi":        {"tipo": "router", "x": 640, "y": 500, "etiqueta": "RDI"},
+    "sw-dmz":     {"tipo": "switch", "x": 900, "y": 500},
+    "dmz1":       {"tipo": "host",   "x": 830, "y": 660},
+    "dmz10":      {"tipo": "host",   "x": 970, "y": 660}
+  },
+  "cables": [
+    {"a": "adm1:eth0",   "b": "sw-adm:e0"},
+    {"a": "adm100:eth0", "b": "sw-adm:e1"},
+    {"a": "sw-adm:e2",   "b": "sw-troncal:e1"},
+    {"a": "dir1:eth0",   "b": "sw-dir:e0"},
+    {"a": "dir5:eth0",   "b": "sw-dir:e2"},
+    {"a": "sw-dir:e1",   "b": "sw-troncal:e2"},
+    {"a": "sat1:eth0",   "b": "sw-sat:e0"},
+    {"a": "sat20:eth0",  "b": "sw-sat:e1"},
+    {"a": "sw-sat:e2",   "b": "sw-troncal:e0"},
+    {"a": "rl:eth0",     "b": "sw-troncal:e3"},
+    {"a": "rdi:eth0",    "b": "sw-troncal:e6"},
+    {"a": "rdi:eth1",    "b": "sw-dmz:e0"},
+    {"a": "dmz1:eth0",   "b": "sw-dmz:e2"},
+    {"a": "dmz10:eth0",  "b": "sw-dmz:e1"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario inicial: solo cables",
+      "texto": "Ningún equipo tiene IP. adm, dir y sat cuelgan del mismo troncal, así que comparten capa de enlace; la DMZ queda detrás de RDI. RL y RDI ya reenvían paquetes (lab-router).",
+      "enlace": "#el-escenario",
+      "notas": {"rl": "reenvío activado", "rdi": "reenvío activado"}
+    },
+    {
+      "corto": "1-2",
+      "titulo": "Pasos 1 y 2 · Reparto del rango 10.10.10.0/24",
+      "texto": "Calcula los bits de host de cada red y reparte el rango: la mitad /25 para administración y tres /27 para sat, dirección y dmz.",
+      "enlace": "#pasos-1-y-2-bits-de-host-y-reparto-del-rango",
+      "notas": {
+        "sw-adm": "red 10.10.10.0/25",
+        "sw-dir": "red 10.10.10.160/27",
+        "sw-sat": "red 10.10.10.128/27",
+        "sw-dmz": "red 10.10.10.192/27"
+      }
+    },
+    {
+      "corto": "4a",
+      "titulo": "Paso 4a · Direcciones de los hosts",
+      "texto": "Pon a cada host su IP con el prefijo (ip addr add …/25 o …/27). Ya hay ping dentro de cada subred, pero no entre subredes: falta la ruta.",
+      "enlace": "#paso-4a-asignar-las-direcciones-a-los-hosts",
+      "interfaces": {
+        "adm1:eth0": "10.10.10.1/25",
+        "adm100:eth0": "10.10.10.100/25",
+        "dir1:eth0": "10.10.10.161/27",
+        "dir5:eth0": "10.10.10.165/27",
+        "sat1:eth0": "10.10.10.129/27",
+        "sat20:eth0": "10.10.10.148/27",
+        "dmz1:eth0": "10.10.10.193/27",
+        "dmz10:eth0": "10.10.10.202/27"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "adm100"], "etiqueta": "adm1 → adm100: misma subred, responde", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm"], "etiqueta": "adm1 → sat1: Network is unreachable (sin ruta)", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "4b",
+      "titulo": "Paso 4b · Direcciones de las puertas de enlace",
+      "texto": "RL lleva tres IPs en su única interfaz (las tres redes viajan por el mismo cable). RDI usa .157 en sat porque .158 ya es de RL.",
+      "enlace": "#paso-4b-direcciones-de-las-puertas-de-enlace",
+      "interfaces": {
+        "rl:eth0": "10.10.10.126/25\n10.10.10.158/27\n10.10.10.190/27",
+        "rdi:eth0": "10.10.10.157/27",
+        "rdi:eth1": "10.10.10.222/27"
+      }
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · Rutas de ida y de vuelta",
+      "texto": "Cada equipo necesita saber a quién entregar lo que no es de su subred. sat tiene dos routers: usa rutas específicas hacia cada uno. RL y RDI se apuntan mutuamente.",
+      "enlace": "#paso-5-rutas",
+      "notas": {
+        "adm1": "default → .126",
+        "adm100": "default → .126",
+        "dir1": "default → .190",
+        "dir5": "default → .190",
+        "sat1": "adm → .158\ndir → .158\ndmz → .157",
+        "sat20": "adm → .158\ndir → .158\ndmz → .157",
+        "dmz1": "default → .222",
+        "dmz10": "default → .222",
+        "rl": "reenvío activado\ndefault → .157",
+        "rdi": "reenvío activado\ndefault → .158"
+      }
+    },
+    {
+      "corto": "6",
+      "titulo": "Paso 6 · Batería de pings",
+      "texto": "Todos los hosts deben llegar a todas las redes. adm y dir salen por RL; para la DMZ, RL entrega a RDI. Un destino inexistente rebota entre RL y RDI hasta agotar el TTL.",
+      "enlace": "#bateria-de-pings",
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "sw-troncal", "rl", "sw-troncal", "rdi", "sw-dmz", "dmz10"], "etiqueta": "adm1 → dmz10: sale por RL, que entrega a RDI", "estado": "ok"},
+        {"ruta": ["sat1", "sw-sat", "sw-troncal", "rdi", "sw-dmz", "dmz1"], "etiqueta": "sat1 → dmz1: directo por RDI (ruta específica)", "estado": "ok"},
+        {"ruta": ["dir1", "sw-dir", "sw-troncal", "rl", "sw-troncal", "rdi", "sw-troncal", "rl"], "etiqueta": "dir1 → 8.8.8.8: rebota entre RL y RDI (Time to live exceeded)", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "ARP",
+      "titulo": "Paso 6 · Captura de ARP: un solo dominio de broadcast",
+      "texto": "En sw-troncal ves ARP de todas las subredes. Si adm1 se pone una IP de sat, llega a sat1 sin pasar por RL: la separación por direcciones es solo lógica (la práctica 3 la hace real con VLANs).",
+      "enlace": "#captura-de-arp-en-el-troncal",
+      "interfaces": {"adm1:eth0": "10.10.10.1/25\n+ 10.10.10.140/27 (prueba)"},
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "sw-troncal", "sw-sat", "sat1"], "etiqueta": "adm1 (con IP de sat) → sat1: llega en capa 2, sin pasar por RL", "estado": "ok"}
+      ]
+    }
+  ]
+}

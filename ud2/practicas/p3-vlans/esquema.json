@@ -1,0 +1,657 @@
+{
+  "titulo": "Práctica 3 · VLANs (802.1Q, router on a stick y DMZ)",
+  "lienzo": [
+    1080,
+    1120
+  ],
+  "zonas": [
+    {
+      "x": 20,
+      "y": 15,
+      "w": 320,
+      "h": 175,
+      "etiqueta": "VLAN 30 · sat (2ª planta)",
+      "color": "naranja"
+    },
+    {
+      "x": 395,
+      "y": 15,
+      "w": 170,
+      "h": 175,
+      "etiqueta": "VLAN 10 · adm",
+      "color": "azul"
+    },
+    {
+      "x": 575,
+      "y": 15,
+      "w": 170,
+      "h": 175,
+      "etiqueta": "VLAN 20 · prog",
+      "color": "verde"
+    },
+    {
+      "x": 755,
+      "y": 15,
+      "w": 170,
+      "h": 175,
+      "etiqueta": "VLAN 30 · sat",
+      "color": "naranja"
+    },
+    {
+      "x": 20,
+      "y": 700,
+      "w": 160,
+      "h": 200,
+      "etiqueta": "VLAN 10 · adm",
+      "color": "azul"
+    },
+    {
+      "x": 190,
+      "y": 700,
+      "w": 160,
+      "h": 200,
+      "etiqueta": "VLAN 20 · prog",
+      "color": "verde"
+    },
+    {
+      "x": 400,
+      "y": 930,
+      "w": 460,
+      "h": 175,
+      "etiqueta": "DMZ 10.40.0.0/16",
+      "color": "rojo"
+    },
+    {
+      "x": 880,
+      "y": 700,
+      "w": 180,
+      "h": 175,
+      "etiqueta": "Internet",
+      "color": "gris"
+    }
+  ],
+  "nodos": {
+    "sat1": {
+      "tipo": "host",
+      "x": 95,
+      "y": 75
+    },
+    "sat-flood": {
+      "tipo": "atacante",
+      "x": 260,
+      "y": 75,
+      "opcional": true
+    },
+    "adm2": {
+      "tipo": "host",
+      "x": 480,
+      "y": 75
+    },
+    "prog2": {
+      "tipo": "host",
+      "x": 660,
+      "y": 75
+    },
+    "sat3": {
+      "tipo": "host",
+      "x": 840,
+      "y": 75,
+      "opcional": true
+    },
+    "sw-sp": {
+      "tipo": "switch",
+      "x": 175,
+      "y": 270,
+      "tarjeta": "izquierda"
+    },
+    "sw-pp": {
+      "tipo": "switch",
+      "x": 660,
+      "y": 270,
+      "tarjeta": "derecha"
+    },
+    "sw-troncal": {
+      "tipo": "switch",
+      "x": 400,
+      "y": 400
+    },
+    "sw-pb": {
+      "tipo": "switch",
+      "x": 165,
+      "y": 580,
+      "tarjeta": "derecha"
+    },
+    "adm1": {
+      "tipo": "host",
+      "x": 100,
+      "y": 800
+    },
+    "prog1": {
+      "tipo": "host",
+      "x": 270,
+      "y": 800
+    },
+    "mt-lan": {
+      "tipo": "mikrotik",
+      "x": 620,
+      "y": 560,
+      "etiqueta": "MT-LAN",
+      "tarjeta": "derecha"
+    },
+    "mt-wan": {
+      "tipo": "mikrotik",
+      "x": 620,
+      "y": 780,
+      "etiqueta": "MT-WAN",
+      "tarjeta": "izquierda"
+    },
+    "internet": {
+      "tipo": "internet",
+      "x": 970,
+      "y": 780
+    },
+    "sw-dmz": {
+      "tipo": "switch",
+      "x": 560,
+      "y": 995
+    },
+    "www": {
+      "tipo": "servidor",
+      "x": 760,
+      "y": 995
+    }
+  },
+  "cables": [
+    {
+      "a": "sat1:eth0",
+      "b": "sw-sp:e11"
+    },
+    {
+      "a": "adm2:eth0",
+      "b": "sw-pp:e1"
+    },
+    {
+      "a": "prog2:eth0",
+      "b": "sw-pp:e6"
+    },
+    {
+      "a": "adm1:eth0",
+      "b": "sw-pb:e1"
+    },
+    {
+      "a": "prog1:eth0",
+      "b": "sw-pb:e6"
+    },
+    {
+      "a": "sw-sp:e0",
+      "b": "sw-troncal:e0",
+      "tipo": "troncal",
+      "etiqueta": "10,20,30"
+    },
+    {
+      "a": "sw-pp:e0",
+      "b": "sw-troncal:e1",
+      "tipo": "troncal",
+      "etiqueta": "10,20,30"
+    },
+    {
+      "a": "sw-pb:e0",
+      "b": "sw-troncal:e2",
+      "tipo": "troncal",
+      "etiqueta": "10,20,30"
+    },
+    {
+      "a": "sw-troncal:e4",
+      "b": "mt-lan:ether2",
+      "tipo": "troncal",
+      "etiqueta": "10,20,30"
+    },
+    {
+      "a": "mt-lan:ether3",
+      "b": "mt-wan:ether3",
+      "etiqueta": "10.255.255.0/30"
+    },
+    {
+      "a": "mt-wan:ether2",
+      "b": "sw-dmz:e0"
+    },
+    {
+      "a": "www:eth0",
+      "b": "sw-dmz:e1"
+    },
+    {
+      "a": "mt-wan:ether4",
+      "b": "internet:eth1",
+      "tipo": "wan"
+    },
+    {
+      "a": "sat-flood:eth0",
+      "b": "sw-sp:e12",
+      "opcional": true
+    },
+    {
+      "a": "sat3:eth0",
+      "b": "sw-pp:e12",
+      "opcional": true
+    }
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario inicial: tres plantas, un troncal y dos Mikrotik",
+      "texto": "Los hosts arrancan con su IP y su puerta de enlace (la .100 de su VLAN en MT-LAN). MT-WAN ya tiene la DMZ, el enlace con MT-LAN, la salida a Internet con NAT y las rutas de vuelta hacia las VLAN.",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "sat1:eth0": "10.30.0.1/16",
+        "adm2:eth0": "10.10.0.2/16",
+        "prog2:eth0": "10.20.0.2/16",
+        "adm1:eth0": "10.10.0.1/16",
+        "prog1:eth0": "10.20.0.1/16",
+        "www:eth0": "10.40.0.1/16",
+        "internet:eth1": "192.168.200.1/24",
+        "mt-wan:ether2": "10.40.0.100/16",
+        "mt-wan:ether3": "10.255.255.2/30",
+        "mt-wan:ether4": "192.168.200.200/24"
+      },
+      "notas": {
+        "sat1": "default → 10.30.0.100",
+        "adm2": "default → 10.10.0.100",
+        "prog2": "default → 10.20.0.100",
+        "adm1": "default → 10.10.0.100",
+        "prog1": "default → 10.20.0.100",
+        "www": "default → 10.40.0.100\nservidor web",
+        "mt-wan": "default → 192.168.200.1\n10.10/20/30 → 10.255.255.1\nNAT masquerade ether4"
+      }
+    },
+    {
+      "corto": "PM-1",
+      "titulo": "Puesta en marcha · VLAN de cada puerto de los switches",
+      "texto": "Con «bridge vlan show»: los puertos de acceso tienen una sola VLAN (PVID Egress Untagged) y los troncales llevan 10, 20 y 30 etiquetadas. Los e12 ya están en la VLAN 30 para el paso 3. Sw-dmz no usa VLANs.",
+      "enlace": "#puesta-en-marcha-y-revision-de-la-configuracion",
+      "notas": {
+        "sw-sp": "e0 trunk 10,20,30\ne11 access 30\ne12 access 30",
+        "sw-pp": "e0 trunk 10,20,30\ne1 access 10\ne6 access 20\ne12 access 30",
+        "sw-pb": "e0 trunk 10,20,30\ne1 access 10\ne6 access 20",
+        "sw-troncal": "trunk 10,20,30\ne0, e1, e2, e4",
+        "sw-dmz": "sin VLANs (e0, e1)"
+      }
+    },
+    {
+      "corto": "PM-2",
+      "titulo": "Puesta en marcha · Subinterfaces VLAN de MT-LAN",
+      "texto": "Router on a stick: sobre el troncal ether2, una subinterfaz por VLAN con la puerta de enlace de su red. Por ether3 sale hacia MT-WAN. Revísalo con /interface vlan print e /ip address print.",
+      "enlace": "#puesta-en-marcha-y-revision-de-la-configuracion",
+      "interfaces": {
+        "mt-lan:vlan10": "10.10.0.100/16",
+        "mt-lan:vlan20": "10.20.0.100/16",
+        "mt-lan:vlan30": "10.30.0.100/16",
+        "mt-lan:ether3": "10.255.255.1/30"
+      },
+      "notas": {
+        "mt-lan": "vlan10/20/30 sobre ether2\ndefault → 10.255.255.2"
+      }
+    },
+    {
+      "corto": "1a",
+      "titulo": "Paso 1 · Dentro de una VLAN y entre VLANs",
+      "texto": "adm1 llega a adm2 por los troncales sin pasar por el router. Para llegar a prog1, en el mismo switch, sube hasta MT-LAN y vuelve a bajar (primer salto 10.10.0.100). El arping a prog1 no responde: el ARP no sale de la VLAN 10.",
+      "enlace": "#paso-1-conectividad-dentro-y-entre-vlans",
+      "flujos": [
+        {
+          "ruta": [
+            "adm1",
+            "sw-pb",
+            "sw-troncal",
+            "sw-pp",
+            "adm2"
+          ],
+          "etiqueta": "adm1 → adm2: misma VLAN, otra planta, sin router",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "adm1",
+            "sw-pb",
+            "sw-troncal",
+            "mt-lan",
+            "sw-troncal",
+            "sw-pb",
+            "prog1"
+          ],
+          "etiqueta": "adm1 → prog1: otra VLAN, pasa por MT-LAN",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "adm1",
+            "sw-pb"
+          ],
+          "etiqueta": "arping adm1 → 10.20.0.1: el ARP no sale de la VLAN 10",
+          "estado": "bloqueado"
+        }
+      ]
+    },
+    {
+      "corto": "1b",
+      "titulo": "Paso 1 · Hacia la DMZ e Internet",
+      "texto": "Desde cualquier VLAN se llega a la web de la DMZ y a Internet: MT-LAN entrega a MT-WAN, que hace NAT hacia Internet. Por ahora el routing entre VLANs es libre.",
+      "enlace": "#paso-1-conectividad-dentro-y-entre-vlans",
+      "flujos": [
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "mt-lan",
+            "mt-wan",
+            "sw-dmz",
+            "www"
+          ],
+          "etiqueta": "sat1 → http://10.40.0.1: página de www",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "prog2",
+            "sw-pp",
+            "sw-troncal",
+            "mt-lan",
+            "mt-wan",
+            "internet"
+          ],
+          "etiqueta": "prog2 → 8.8.8.8: responde (si tu equipo tiene Internet)",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "2a",
+      "titulo": "Paso 2 · Captura en el troncal Sw-sp ↔ Sw-TRONCAL",
+      "texto": "Captura en sw-troncal e0 (tcpdump -e) y haz ping de sat1 a 10.30.0.100: las tramas llevan ethertype 802.1Q y «vlan 30».",
+      "enlace": "#captura-1-troncal-sw-sp-sw-troncal",
+      "flujos": [
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "mt-lan"
+          ],
+          "etiqueta": "sat1 → 10.30.0.100: en sw-troncal e0 viaja con etiqueta vlan 30",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "2b",
+      "titulo": "Paso 2 · Captura en el acceso sat1 ↔ Sw-sp",
+      "texto": "El mismo ping capturado en sw-sp e11 va sin etiqueta: el switch la pone al entrar en el troncal y la quita al salir por un puerto de acceso.",
+      "enlace": "#captura-2-enlace-de-acceso-sat1-sw-sp",
+      "flujos": [
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "mt-lan"
+          ],
+          "etiqueta": "sat1 → 10.30.0.100: en sw-sp e11 viaja sin etiqueta",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "2c",
+      "titulo": "Paso 2 · Ejercicio: los otros troncales",
+      "texto": "Tras ip neigh flush all en sat1, captura en sw-troncal e1, e2 y e4. La petición ARP (broadcast) se inunda por todos los troncales de la VLAN 30, también hacia la planta baja, donde no hay nadie de sat: hay que podar la VLAN 30 de e2.",
+      "enlace": "#ejercicio-los-otros-troncales",
+      "flujos": [
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "mt-lan"
+          ],
+          "etiqueta": "e4: ARP e ICMP con vlan 30 (camino a la puerta de enlace)",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "sw-pp"
+          ],
+          "etiqueta": "e1: solo la petición ARP, con vlan 30",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "sw-pb"
+          ],
+          "etiqueta": "e2: también la petición ARP, aunque en la planta baja no haya sat",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "3.1",
+      "titulo": "Paso 3.1 · Añadir el atacante y la víctima",
+      "texto": "Descomenta sat-flood y sat3 y sus dos enlaces en el .clab.yml y vuelve a desplegar. Ambos van a puertos e12 de la VLAN 30, en plantas distintas.",
+      "enlace": "#31-anadir-el-atacante-y-la-victima",
+      "nodos": [
+        "sat-flood",
+        "sat3"
+      ],
+      "notas": {
+        "sat-flood": "default → 10.30.0.100",
+        "sat3": "default → 10.30.0.100"
+      },
+      "interfaces": {
+        "sat-flood:eth0": "10.30.0.10/16",
+        "sat3:eth0": "10.30.0.3/16"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "sat3",
+            "sw-pp",
+            "sw-troncal",
+            "sw-sp",
+            "sat1"
+          ],
+          "etiqueta": "sat3 → sat1: misma VLAN 30 entre plantas, responde",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "3.2",
+      "titulo": "Paso 3.2 · MAC flooding con macof",
+      "texto": "Las tramas con MAC de destino desconocida se inundan por todos los puertos de la VLAN 30: sat1, sat3 y todos los troncales (con vlan 30). Nunca salen por un puerto de las VLAN 10 o 20. Las VLAN no evitan el ataque, lo contienen.",
+      "enlace": "#32-lanzar-el-ataque-y-capturar",
+      "notas": {
+        "sat-flood": "default → 10.30.0.100\nmacof -i eth0 -n 20"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "sat-flood",
+            "sw-sp",
+            "sat1"
+          ],
+          "etiqueta": "sw-sp e11 (sat1): llegan, sin etiqueta",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "sat-flood",
+            "sw-sp",
+            "sw-troncal",
+            "sw-pp",
+            "sat3"
+          ],
+          "etiqueta": "sw-pp e12 (sat3): llegan por los troncales, con vlan 30 en ellos",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "sat-flood",
+            "sw-sp",
+            "sw-troncal",
+            "mt-lan"
+          ],
+          "etiqueta": "sw-troncal e4: llegan con vlan 30; MT-LAN las descarta",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "sat-flood",
+            "sw-sp",
+            "sw-troncal",
+            "sw-pb"
+          ],
+          "etiqueta": "sw-troncal e2: llegan con vlan 30 a la planta baja",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "sat-flood",
+            "sw-sp",
+            "sw-troncal",
+            "sw-pp"
+          ],
+          "etiqueta": "adm2, prog2, adm1, prog1: no llegan (VLAN 10 y 20)",
+          "estado": "bloqueado"
+        }
+      ]
+    },
+    {
+      "corto": "A",
+      "titulo": "Ampliación A · Routing entre VLANs controlado en MT-LAN",
+      "texto": "Filtro en la cadena forward de MT-LAN: adm llega a prog y sat, sat solo por SSH, prog a ninguna, y todas las VLAN pueden salir hacia MT-WAN. El resto entre VLANs se descarta.",
+      "enlace": "#a-routing-entre-vlans-controlado-en-mt-lan",
+      "notas": {
+        "mt-lan": "vlan10/20/30 sobre ether2\ndefault → 10.255.255.2\nFW: established,related ✓\nvlan10 → vlan20, vlan30 ✓\nvlan30 → vlan10, vlan20 tcp 22 ✓\n→ ether3 (MT-WAN) ✓\nresto DROP",
+        "sat-flood": "default → 10.30.0.100"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "adm1",
+            "sw-pb",
+            "sw-troncal",
+            "mt-lan",
+            "sw-troncal",
+            "sw-pb",
+            "prog1"
+          ],
+          "etiqueta": "adm1 → prog1: ping responde",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "prog1",
+            "sw-pb",
+            "sw-troncal",
+            "mt-lan"
+          ],
+          "etiqueta": "prog1 → adm1: ping sin respuesta",
+          "estado": "bloqueado"
+        },
+        {
+          "ruta": [
+            "sat1",
+            "sw-sp",
+            "sw-troncal",
+            "mt-lan",
+            "sw-troncal",
+            "sw-pb",
+            "adm1"
+          ],
+          "etiqueta": "sat1 → adm1 tcp 22: succeeded (el ping, no)",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "prog1",
+            "sw-pb",
+            "sw-troncal",
+            "mt-lan",
+            "mt-wan",
+            "sw-dmz",
+            "www"
+          ],
+          "etiqueta": "prog1 → http://10.40.0.1: página de www",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "B",
+      "titulo": "Ampliación B · DMZ protegida en MT-WAN",
+      "texto": "MT-WAN publica la web de www en 192.168.200.200 (dst-nat de 80 y 443) y filtra el forward: Internet solo llega a la web, la LAN a la web y a Internet, y la DMZ no inicia nada hacia la LAN.",
+      "enlace": "#b-dmz-protegida-en-mt-wan",
+      "notas": {
+        "mt-wan": "default → 192.168.200.1\n10.10/20/30 → 10.255.255.1\nNAT masquerade ether4\ndst-nat ether4 :80,443 → 10.40.0.1\nFW: established,related ✓\nether4 → www :80,443 ✓\nether3 → www :80,443 ✓\nether3 → ether4 ✓\nresto DROP"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "internet",
+            "mt-wan",
+            "sw-dmz",
+            "www"
+          ],
+          "etiqueta": "internet → http://192.168.200.200: página de www",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "internet",
+            "mt-wan"
+          ],
+          "etiqueta": "internet → 192.168.200.200:22: timeout",
+          "estado": "bloqueado"
+        },
+        {
+          "ruta": [
+            "adm1",
+            "sw-pb",
+            "sw-troncal",
+            "mt-lan",
+            "mt-wan",
+            "sw-dmz",
+            "www"
+          ],
+          "etiqueta": "adm1 → http://10.40.0.1: página de www",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "adm1",
+            "sw-pb",
+            "sw-troncal",
+            "mt-lan",
+            "mt-wan"
+          ],
+          "etiqueta": "adm1 → 10.40.0.1:22: timeout",
+          "estado": "bloqueado"
+        },
+        {
+          "ruta": [
+            "www",
+            "sw-dmz",
+            "mt-wan"
+          ],
+          "etiqueta": "www → adm1: ping sin respuesta",
+          "estado": "bloqueado"
+        }
+      ]
+    }
+  ]
+}

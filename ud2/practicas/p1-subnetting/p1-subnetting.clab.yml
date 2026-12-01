@@ -1,0 +1,79 @@
+# Práctica 1 · Subnetting
+# Todos los equipos comparten la MISMA capa de enlace (switches sin VLANs unidos
+# por sw-troncal). No hay ninguna IP configurada: la división en subredes la
+# hacéis vosotros con "ip addr" e "ip route".
+#
+#   Desplegar:  sudo containerlab deploy -t p1-subnetting.clab.yml
+#   Entrar:     docker exec -it adm1 bash      (o clic derecho > Attach shell en VS Code)
+#   Destruir:   sudo containerlab destroy -t p1-subnetting.clab.yml --cleanup
+name: p1-subnetting
+prefix: ""
+
+mgmt:
+  network: clab-p1
+  ipv4-subnet: 172.20.21.0/24
+
+topology:
+  groups:
+    # Nodos sin red de gestión: sus interfaces de datos empiezan en eth0, como en GNS3
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      network-mode: none
+
+  nodes:
+    # --- Switches (bridge Linux, sin VLANs) ---
+    sw-troncal:
+      group: lab
+      exec: [lab-switch e0 e1 e2 e3 e6]
+    sw-adm:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+    sw-dir:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+    sw-sat:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+    sw-dmz:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+
+    # --- Puertas de enlace (reenvío IP activado, sin direcciones) ---
+    rl:
+      group: lab
+      exec: [lab-router]
+    rdi:
+      group: lab
+      exec: [lab-router]
+
+    # --- Hosts (sin direcciones) ---
+    adm1:   {group: lab}
+    adm100: {group: lab}
+    dir1:   {group: lab}
+    dir5:   {group: lab}
+    sat1:   {group: lab}
+    sat20:  {group: lab}
+    dmz1:   {group: lab}
+    dmz10:  {group: lab}
+
+  links:
+    # Planta administración
+    - endpoints: ["adm1:eth0", "sw-adm:e0"]
+    - endpoints: ["adm100:eth0", "sw-adm:e1"]
+    - endpoints: ["sw-adm:e2", "sw-troncal:e1"]
+    # Dirección
+    - endpoints: ["dir1:eth0", "sw-dir:e0"]
+    - endpoints: ["dir5:eth0", "sw-dir:e2"]
+    - endpoints: ["sw-dir:e1", "sw-troncal:e2"]
+    # SAT
+    - endpoints: ["sat1:eth0", "sw-sat:e0"]
+    - endpoints: ["sat20:eth0", "sw-sat:e1"]
+    - endpoints: ["sw-sat:e2", "sw-troncal:e0"]
+    # Puertas de enlace
+    - endpoints: ["rl:eth0", "sw-troncal:e3"]
+    - endpoints: ["rdi:eth0", "sw-troncal:e6"]
+    - endpoints: ["rdi:eth1", "sw-dmz:e0"]
+    # DMZ
+    - endpoints: ["dmz1:eth0", "sw-dmz:e2"]
+    - endpoints: ["dmz10:eth0", "sw-dmz:e1"]

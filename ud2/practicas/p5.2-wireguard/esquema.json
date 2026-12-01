@@ -1,0 +1,126 @@
+{
+  "titulo": "Práctica 5.2 · VPN de acceso remoto con WireGuard",
+  "lienzo": [1080, 660],
+  "zonas": [
+    {"x": 15,  "y": 15, "w": 380, "h": 630, "etiqueta": "Domicilio 192.168.110.0/24", "color": "azul"},
+    {"x": 410, "y": 15, "w": 240, "h": 630, "etiqueta": "Internet 192.168.122.0/24", "color": "gris"},
+    {"x": 665, "y": 15, "w": 400, "h": 630, "etiqueta": "Empresa 192.168.111.0/24", "color": "verde"}
+  ],
+  "nodos": {
+    "adm1":       {"tipo": "host",     "x": 150, "y": 440},
+    "sw-casa":    {"tipo": "switch",   "x": 150, "y": 300},
+    "gateway":    {"tipo": "router",   "x": 320, "y": 170},
+    "internet":   {"tipo": "internet", "x": 530, "y": 170},
+    "rd204":      {"tipo": "mikrotik", "x": 730, "y": 170, "etiqueta": "RD-204", "tarjeta": "derecha"},
+    "sw-empresa": {"tipo": "switch",   "x": 730, "y": 420},
+    "dir1":       {"tipo": "servidor", "x": 950, "y": 420}
+  },
+  "cables": [
+    {"a": "adm1:eth0",    "b": "sw-casa:e0"},
+    {"a": "sw-casa:e1",   "b": "gateway:eth0"},
+    {"a": "gateway:eth1", "b": "internet:eth1", "tipo": "wan"},
+    {"a": "rd204:ether2", "b": "internet:eth2", "tipo": "wan"},
+    {"a": "rd204:ether3", "b": "sw-empresa:e2"},
+    {"a": "dir1:eth0",    "b": "sw-empresa:e0"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario inicial: casa, Internet y empresa",
+      "texto": "adm1 está en casa, detrás del NAT de gateway. RD-204 es el servidor VPN de la empresa: tiene IP en Internet (ether2) y en la LAN (ether3), pero aún no tiene WireGuard ni NAT. ether1 es la gestión de Containerlab.",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "adm1:eth0": "192.168.110.111/24",
+        "gateway:eth0": "192.168.110.100/24",
+        "gateway:eth1": "192.168.122.100/24",
+        "internet:eth1": "192.168.122.1/24",
+        "rd204:ether2": "192.168.122.204/24",
+        "rd204:ether3": "192.168.111.204/24",
+        "dir1:eth0": "192.168.111.112/24"
+      },
+      "notas": {
+        "adm1": "gw 192.168.110.100",
+        "gateway": "NAT masquerade por eth1\ngw 192.168.122.1",
+        "rd204": "gw 192.168.122.1",
+        "dir1": "gw 192.168.111.204\nservidor web"
+      }
+    },
+    {
+      "corto": "0",
+      "titulo": "Puesta en marcha · Pruebas antes de la VPN",
+      "texto": "La IP pública de RD-204 es alcanzable desde casa, pero la LAN de la empresa es privada y no está enrutada en Internet. Tampoco se llega a casa desde la empresa: está detrás del NAT de gateway.",
+      "enlace": "#puesta-en-marcha",
+      "flujos": [
+        {"ruta": ["adm1", "sw-casa", "gateway", "internet", "rd204"], "etiqueta": "adm1 → 192.168.122.204: responde", "estado": "ok"},
+        {"ruta": ["adm1", "sw-casa", "gateway", "internet"], "etiqueta": "adm1 → dir1 (192.168.111.112): sin respuesta, red privada", "estado": "bloqueado"},
+        {"ruta": ["dir1", "sw-empresa", "rd204", "internet"], "etiqueta": "dir1 → adm1 (192.168.110.111): sin respuesta, detrás del NAT", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · Servidor WireGuard en RD-204",
+      "texto": "Se crea la interfaz wg-empresa, que escucha en UDP 51820; RouterOS genera el par de claves del servidor (anota la public-key). Se le da la IP 10.10.10.204/24: la red de los clientes VPN.",
+      "enlace": "#paso-1-servidor-wireguard-en-rd-204",
+      "interfaces": {"rd204:wg-empresa": "10.10.10.204/24"},
+      "notas": {"rd204": "gw 192.168.122.1\nwg-empresa: UDP 51820, MTU 1420"}
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Claves del cliente y alta del peer",
+      "texto": "adm1 genera su par de claves en /etc/wireguard (carpeta persistente). En RD-204 se da de alta el peer con la clave pública de adm1 y solo la IP 10.10.10.111/32 permitida.",
+      "enlace": "#paso-2-claves-del-cliente-y-alta-del-peer",
+      "notas": {
+        "adm1": "gw 192.168.110.100\n/etc/wireguard: privatekey, publickey",
+        "rd204": "gw 192.168.122.1\nwg-empresa: UDP 51820, MTU 1420\npeer adm1: allowed-address=10.10.10.111/32"
+      }
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · Firewall y NAT en el servidor",
+      "texto": "Se acepta en input el UDP 51820 para que los paquetes WireGuard lleguen al router, y se hace masquerade por ether2 para que los clientes VPN (y la LAN) salgan a Internet. Para llegar a dir1 no hace falta NAT.",
+      "enlace": "#paso-3-firewall-y-nat-en-el-servidor",
+      "notas": {
+        "rd204": "gw 192.168.122.1\nwg-empresa: UDP 51820, MTU 1420\npeer adm1: allowed-address=10.10.10.111/32\ninput: accept udp 51820\nsrcnat: masquerade out ether2"
+      }
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Conexión del cliente",
+      "texto": "adm1 levanta la interfaz wireguardclient (wg-quick up o a mano) con la IP 10.10.10.111/32 y el servidor como Endpoint. AllowedIPs = 0.0.0.0/0: túnel completo, todo el tráfico de adm1 va por la VPN.",
+      "enlace": "#paso-4-conexion-del-cliente",
+      "interfaces": {"adm1:wireguardclient": "10.10.10.111/32"},
+      "notas": {
+        "adm1": "gw 192.168.110.100\n/etc/wireguard: privatekey, publickey\nEndpoint 192.168.122.204:51820\nAllowedIPs 0.0.0.0/0\nPersistentKeepalive 25"
+      },
+      "tuneles": [{"a": "adm1", "b": "rd204", "etiqueta": "WireGuard UDP 51820", "curva": -60}]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · Pruebas a través del túnel",
+      "texto": "Con handshake en wg show, adm1 llega al servidor, a dir1 y a Internet por el túnel. RD-204 ve al cliente en 192.168.122.100 (el router de casa): WireGuard atraviesa el NAT.",
+      "enlace": "#paso-5-pruebas-y-captura",
+      "notas": {
+        "rd204": "gw 192.168.122.1\nwg-empresa: UDP 51820, MTU 1420\npeer adm1: allowed-address=10.10.10.111/32\ninput: accept udp 51820\nsrcnat: masquerade out ether2\nendpoint del peer: 192.168.122.100"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-casa", "gateway", "internet", "rd204"], "etiqueta": "adm1 → 10.10.10.204: responde", "estado": "ok"},
+        {"ruta": ["adm1", "sw-casa", "gateway", "internet", "rd204", "sw-empresa", "dir1"], "etiqueta": "adm1 → dir1: ping y curl responden por el túnel", "estado": "ok"},
+        {"ruta": ["adm1", "sw-casa", "gateway", "internet", "rd204", "internet"], "etiqueta": "adm1 → google.es: sale por el NAT de RD-204", "estado": "ok"},
+        {"ruta": ["dir1", "sw-empresa", "rd204", "internet", "gateway", "sw-casa", "adm1"], "etiqueta": "dir1 → 10.10.10.111: responde mientras adm1 esté conectado", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "5b",
+      "titulo": "Paso 5 · Captura en el enlace del servidor con Internet",
+      "texto": "En internet:eth2 solo se ven paquetes UDP entre 192.168.122.100 y 192.168.122.204:51820 (Handshake, Transport Data, Keepalive cada 25 s). En la LAN de la empresa el tráfico ya va descifrado, con origen 10.10.10.111.",
+      "enlace": "#captura-en-el-enlace-del-servidor-con-internet",
+      "notas": {
+        "internet": "tcpdump -nni eth2:\nsolo UDP .100 ↔ .204:51820",
+        "sw-empresa": "tcpdump -nni e0:\nHTTP en claro\norigen 10.10.10.111"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-casa", "gateway", "internet", "rd204", "sw-empresa", "dir1"], "etiqueta": "adm1 → dir1: curl (cifrado hasta RD-204, en claro en la LAN)", "estado": "ok"}
+      ]
+    }
+  ]
+}

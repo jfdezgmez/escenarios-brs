@@ -1,0 +1,180 @@
+{
+  "titulo": "Práctica 2 · Firewall (iptables y RouterOS)",
+  "lienzo": [1120, 1125],
+  "zonas": [
+    {"x": 15,  "y": 15,  "w": 370, "h": 325, "etiqueta": "adm 192.168.110.0/24", "color": "azul"},
+    {"x": 400, "y": 15,  "w": 190, "h": 325, "etiqueta": "dir 192.168.111.0/24", "color": "verde"},
+    {"x": 605, "y": 15,  "w": 500, "h": 325, "etiqueta": "sat 192.168.112.0/24", "color": "naranja"},
+    {"x": 450, "y": 645, "w": 655, "h": 300, "etiqueta": "DMZ 192.168.120.0/24", "color": "rojo"},
+    {"x": 450, "y": 965, "w": 655, "h": 145, "etiqueta": "EXT 192.168.200.0/24", "color": "gris"}
+  ],
+  "nodos": {
+    "adm1":     {"tipo": "host",     "x": 115, "y": 75},
+    "adm2":     {"tipo": "host",     "x": 290, "y": 75},
+    "dir1":     {"tipo": "host",     "x": 495, "y": 75},
+    "sat1":     {"tipo": "host",     "x": 715, "y": 75},
+    "sat2":     {"tipo": "host",     "x": 905, "y": 75},
+    "sw-adm":   {"tipo": "switch",   "x": 200, "y": 275},
+    "sw-dir":   {"tipo": "switch",   "x": 495, "y": 275},
+    "sw-sat":   {"tipo": "switch",   "x": 820, "y": 275},
+    "rl":       {"tipo": "router",   "x": 495, "y": 440, "etiqueta": "RL"},
+    "rdi":      {"tipo": "router",   "x": 820, "y": 440, "etiqueta": "RDI", "tarjeta": "derecha"},
+    "sw-dmz":   {"tipo": "switch",   "x": 820, "y": 705},
+    "www":      {"tipo": "servidor", "x": 620, "y": 705},
+    "rde":      {"tipo": "mikrotik", "x": 820, "y": 865, "etiqueta": "RDE", "tarjeta": "derecha"},
+    "internet": {"tipo": "internet", "x": 820, "y": 1030, "tarjeta": "derecha"}
+  },
+  "cables": [
+    {"a": "adm1:eth0",  "b": "sw-adm:e0"},
+    {"a": "adm2:eth0",  "b": "sw-adm:e1"},
+    {"a": "sw-adm:e2",  "b": "rl:eth0"},
+    {"a": "dir1:eth0",  "b": "sw-dir:e0"},
+    {"a": "sw-dir:e1",  "b": "rl:eth1"},
+    {"a": "sat1:eth0",  "b": "sw-sat:e0"},
+    {"a": "sat2:eth0",  "b": "sw-sat:e1"},
+    {"a": "sw-sat:e2",  "b": "rl:eth2"},
+    {"a": "sw-sat:e3",  "b": "rdi:eth0"},
+    {"a": "rdi:eth1",   "b": "sw-dmz:e0"},
+    {"a": "sw-dmz:e1",  "b": "rde:ether2"},
+    {"a": "www:eth0",   "b": "sw-dmz:e2"},
+    {"a": "rde:ether3", "b": "internet:eth1", "tipo": "wan"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario inicial: red montada, sin firewall",
+      "texto": "Todas las IPs, rutas y el NAT de salida ya están configurados. Cada red interna llega a RL por su propio cable (necesario para el antispoofing). RDI separa la red interna de la DMZ y RDE (Mikrotik) une la DMZ con Internet.",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "adm1:eth0": "192.168.110.111/24",
+        "adm2:eth0": "192.168.110.112/24",
+        "dir1:eth0": "192.168.111.112/24",
+        "sat1:eth0": "192.168.112.113/24",
+        "sat2:eth0": "192.168.112.114/24",
+        "rl:eth0": "192.168.110.201/24",
+        "rl:eth1": "192.168.111.201/24",
+        "rl:eth2": "192.168.112.201/24",
+        "rdi:eth0": "192.168.112.202/24",
+        "rdi:eth1": "192.168.120.202/24",
+        "www:eth0": "192.168.120.121/24",
+        "rde:ether2": "192.168.120.203/24",
+        "rde:ether3": "192.168.200.203/24",
+        "internet:eth1": "192.168.200.1/24"
+      },
+      "notas": {
+        "rl": "reenvío activado",
+        "rdi": "reenvío activado",
+        "www": "servidor web 80 y 443",
+        "rde": "NAT masquerade por ether3\nIN: GESTION ether1 (no borrar)",
+        "internet": "operador: salida real (NAT)"
+      }
+    },
+    {
+      "corto": "0",
+      "titulo": "Prueba inicial sin reglas",
+      "texto": "Antes de poner ninguna regla, todo debe funcionar. Las dos últimas pruebas (la DMZ llega a adm1 y el SSH de www abierto a todos) son justo lo que el firewall tiene que impedir.",
+      "enlace": "#puesta-en-marcha-y-prueba-inicial",
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-dir", "dir1"], "etiqueta": "adm1 → dir1: ping responde", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "www"], "etiqueta": "adm1 → www: curl muestra la página de prueba", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "rde", "internet"], "etiqueta": "adm1: dig +short google.es devuelve una IP", "estado": "ok"},
+        {"ruta": ["www", "sw-dmz", "rdi", "sw-sat", "rl", "sw-adm", "adm1"], "etiqueta": "www → adm1: ping responde (la DMZ llega a la red interna: hay que impedirlo)", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "www"], "etiqueta": "adm1 → www:22: succeeded (SSH abierto a todos: hay que impedirlo)", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · Firewall de la puerta RL",
+      "texto": "Políticas DROP en las tres cadenas y ESTABLISHED,RELATED al principio. FORWARD entre adm, dir y sat exigiendo interfaz de entrada y red de origen (antispoofing). Hacia eth2 solo DNS público, web y ping. SSH a RL solo desde adm1 por eth0.",
+      "enlace": "#paso-1-la-puerta-rl",
+      "notas": {
+        "rl": "INPUT·FORWARD·OUTPUT: DROP\nFWD adm ↔ dir ↔ sat ✔ (-i y -s)\nFWD → eth2: DNS 8.8.8.8/8.8.4.4 ✔\nFWD → eth2: 80/443 y ping ✔\nIN: ping desde 192.168.0.0/16 ✔\nIN: SSH solo adm1 por eth0 ✔"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-dir", "dir1"], "etiqueta": "adm1 → dir1: ping (eth0 → eth1) responde", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "sat1"], "etiqueta": "adm1 → sat1: ping (eth0 → eth2) responde", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "rde", "internet"], "etiqueta": "adm1: DNS (dig) y web (wget google.es) salientes funcionan", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl"], "etiqueta": "adm1 → RL:22: succeeded", "estado": "ok"},
+        {"ruta": ["adm2", "sw-adm", "rl"], "etiqueta": "adm2 → RL:22: timeout (solo adm1)", "estado": "bloqueado"},
+        {"ruta": ["dir1", "sw-dir", "rl", "sw-sat", "sat1"], "etiqueta": "dir1 → sat1: ping (eth1 → eth2) responde", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Firewall de RDI y aislamiento de la DMZ",
+      "texto": "Desde la red interna (eth0) solo se permite web a www y DNS, web y ping hacia Internet. No hay ninguna regla NEW que entre por eth1: la DMZ solo puede responder, nunca abrir conexiones hacia dentro. Ping a RDI solo desde sat.",
+      "enlace": "#paso-2-la-puerta-rdi-y-el-aislamiento-de-la-dmz",
+      "notas": {
+        "rdi": "INPUT·FORWARD·OUTPUT: DROP\nFWD dentro → www 80/443 ✔\nFWD dentro → DNS 8.8.8.8/8.8.4.4 ✔\nFWD dentro → 80/443 y ping ✔\nFWD DMZ → dentro (NEW) ✘\nIN: ping solo desde sat ✔\nIN: SSH solo adm1 por eth0 ✔"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "www"], "etiqueta": "adm1 → www: HTTP y HTTPS muestran la página", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi"], "etiqueta": "adm1 → www:22: timeout (solo 80/443)", "estado": "bloqueado"},
+        {"ruta": ["sat1", "sw-sat", "rdi"], "etiqueta": "sat1 → RDI: ping responde", "estado": "ok"},
+        {"ruta": ["dir1", "sw-dir", "rl", "sw-sat", "rdi"], "etiqueta": "dir1 → RDI: ping sin respuesta (la regla exige origen 192.168.112.0/24)", "estado": "bloqueado"},
+        {"ruta": ["www", "sw-dmz", "rdi"], "etiqueta": "www → adm1: ping sin respuesta (la DMZ no inicia conexiones hacia dentro)", "estado": "bloqueado"},
+        {"ruta": ["www", "sw-dmz", "rdi"], "etiqueta": "www → sat1:22: timeout", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · Firewall de los hosts",
+      "texto": "adm1, dir1, sat1 y www reciben el mismo fw-host.sh: todo DROP, salida solo web y DNS público, SSH entrante solo desde sat. www abre además 80/443 de entrada. adm2 y sat2 se quedan sin reglas para hacer pruebas.",
+      "enlace": "#paso-3-reglas-de-los-hosts",
+      "notas": {
+        "adm1": "IN·FWD·OUT: DROP\nOUT: web 80/443 ✔\nOUT: DNS 8.8.8.8/8.8.4.4 ✔\nIN: SSH solo desde sat ✔",
+        "dir1": "IN·FWD·OUT: DROP\nOUT: web 80/443 ✔\nOUT: DNS 8.8.8.8/8.8.4.4 ✔\nIN: SSH solo desde sat ✔",
+        "sat1": "IN·FWD·OUT: DROP\nOUT: web 80/443 ✔\nOUT: DNS 8.8.8.8/8.8.4.4 ✔\nIN: SSH solo desde sat ✔",
+        "www": "IN·FWD·OUT: DROP\nOUT: web 80/443 ✔\nOUT: DNS 8.8.8.8/8.8.4.4 ✔\nIN: SSH solo desde sat ✔\nIN: web 80/443 ✔"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "rde", "internet"], "etiqueta": "adm1: dig google.es (UDP 53 a 8.8.8.8) y wget por TCP 80 funcionan", "estado": "ok"},
+        {"ruta": ["adm1"], "etiqueta": "adm1: dig @4.4.4.4, SMTP (TCP 25) y ping a google.es: los descarta su propio OUTPUT", "estado": "bloqueado"},
+        {"ruta": ["sat2", "sw-sat", "rl", "sw-adm", "adm1"], "etiqueta": "sat2 → adm1: ssh pide contraseña", "estado": "ok"},
+        {"ruta": ["adm2", "sw-adm", "rl", "sw-dir", "dir1"], "etiqueta": "adm2 → dir1:22: timeout (el origen no es sat)", "estado": "bloqueado"},
+        {"ruta": ["adm2", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "www"], "etiqueta": "adm2 → www: curl muestra la página", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Firewall y DNAT en RDE (Mikrotik)",
+      "texto": "RouterOS no tiene política: cada cadena termina en una regla drop. Las redes internas salen a web y DNS público; desde Internet solo se llega a www por 80/443 gracias al dst-nat. La regla GESTION de ether1 sigue la primera de input. No hay regla para ICMP.",
+      "enlace": "#paso-4-rde-mikrotik",
+      "notas": {
+        "rde": "NAT masquerade por ether3\ndst-nat ether3 80/443 → www\nIN: GESTION ether1 (la 1.ª) ✔\nFWD internas → web 80/443 ✔\nFWD internas → DNS públicos ✔\nFWD Internet → www 80/443 ✔\nFWD resto: drop\nIN: DNS desde 8.8.x por ether3 ✔\nIN resto: drop"
+      },
+      "flujos": [
+        {"ruta": ["internet", "rde", "sw-dmz", "www"], "etiqueta": "internet → 192.168.200.203 por HTTP y HTTPS: página de www (DNAT)", "estado": "ok"},
+        {"ruta": ["internet", "rde"], "etiqueta": "internet → RDE:22: timeout", "estado": "bloqueado"},
+        {"ruta": ["internet"], "etiqueta": "internet → 192.168.120.121: timeout (no hay ruta en Internet a una IP privada)", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "6a",
+      "titulo": "Paso 6 · Batería de pruebas (1 a 6)",
+      "texto": "Con todas las reglas puestas, cada prueba atraviesa varias puertas. adm2 y sat2 sirven como origen cuando hace falta ping, porque no tienen reglas de host.",
+      "enlace": "#paso-6-bateria-de-pruebas-completa",
+      "flujos": [
+        {"ruta": ["adm2", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "rde"], "etiqueta": "adm2 → 8.8.8.8: ping sin respuesta (RL y RDI lo dejan pasar; RDE no permite ICMP)", "estado": "bloqueado"},
+        {"ruta": ["adm1", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "rde", "internet"], "etiqueta": "adm1: dig google.es devuelve la IP", "estado": "ok"},
+        {"ruta": ["adm1"], "etiqueta": "adm1: dig @1.1.1.1 timeout (OUTPUT del host; RDE también lo bloquearía)", "estado": "bloqueado"},
+        {"ruta": ["dir1", "sw-dir", "rl", "sw-sat", "rdi", "sw-dmz", "rde", "internet"], "etiqueta": "dir1: wget http://example.com devuelve HTML", "estado": "ok"},
+        {"ruta": ["adm2", "sw-adm", "rl", "sw-sat", "rdi", "sw-dmz", "www"], "etiqueta": "adm2 → www: curl muestra la página", "estado": "ok"},
+        {"ruta": ["adm2", "sw-adm", "rl", "sw-sat", "rdi"], "etiqueta": "adm2 → www:22: timeout (RDI solo deja 80/443)", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "6b",
+      "titulo": "Paso 6 · Batería de pruebas (7 a 11)",
+      "texto": "La prueba 11 merece una reflexión: RL acepta SSH desde adm1, pero adm1 no puede iniciarlo porque su propio OUTPUT no lo permite. Para administrar los routers hay que abrir también esa salida en adm1.",
+      "enlace": "#paso-6-bateria-de-pruebas-completa",
+      "flujos": [
+        {"ruta": ["www", "sw-dmz", "rdi"], "etiqueta": "Prueba 7 · www → adm1:80: timeout (la DMZ no inicia conexiones hacia dentro)", "estado": "bloqueado"},
+        {"ruta": ["internet", "rde", "sw-dmz", "www"], "etiqueta": "Prueba 8 · internet → 192.168.200.203: página de www (DNAT y forward de RDE)", "estado": "ok"},
+        {"ruta": ["internet", "rde"], "etiqueta": "Prueba 9 · internet → RDE:22: timeout (input de RDE)", "estado": "bloqueado"},
+        {"ruta": ["sat2", "sw-sat", "rl", "sw-dir", "dir1"], "etiqueta": "Prueba 10 · sat2 → dir1: ssh pide contraseña", "estado": "ok"},
+        {"ruta": ["adm1"], "etiqueta": "Prueba 11 · adm1 → RL:22: timeout (el OUTPUT de adm1 no permite SSH saliente)", "estado": "bloqueado"}
+      ]
+    }
+  ]
+}

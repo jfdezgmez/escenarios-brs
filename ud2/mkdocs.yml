@@ -1,0 +1,79 @@
+# Web de la documentación de la UD2 (prácticas de Containerlab).
+#   Levantarla:  docker compose up      (desde ud2/)  ->  http://localhost:8000
+# Las páginas son los mismos README.md del repositorio: no hay que mantener dos copias.
+#
+# MkDocs no admite que este fichero esté dentro de la carpeta que publica. Por eso el
+# contenedor (docker-compose.yml) monta ud2/ en /docs/ud2 y este fichero en /docs/mkdocs.yml.
+# Para construir la web sin Docker, haced lo mismo: un directorio con este mkdocs.yml y un
+# enlace "ud2" a esta carpeta.
+site_name: BRS · UD2 · Redes en Containerlab
+docs_dir: ud2
+site_dir: site
+use_directory_urls: true
+strict: false
+
+exclude_docs: |
+  /mkdocs.yml
+  /docker-compose.yml
+  site/
+  clab-*/
+  images/
+  tests/
+  .gitignore
+  **/persist/
+  **/LEEME.txt
+  docs/esquema/README.md
+
+nav:
+  - Inicio: README.md
+  - Trabajar con Containerlab: docs/containerlab.md
+  - Prácticas:
+      - "1 · Subnetting": practicas/p1-subnetting/README.md
+      - "2 · Firewall": practicas/p2-firewall/README.md
+      - "3 · VLANs": practicas/p3-vlans/README.md
+      - "4 · IPsec": practicas/p4-ipsec/README.md
+      - "5.1 · Túneles": practicas/p5.1-tuneles/README.md
+      - "5.2 · WireGuard": practicas/p5.2-wireguard/README.md
+  - Diseña tu escenario: docs/disena-tu-escenario.md
+
+theme:
+  name: material
+  language: es
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep orange
+      toggle: {icon: material/weather-night, name: Modo oscuro}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: deep orange
+      toggle: {icon: material/weather-sunny, name: Modo claro}
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+
+extra_css:
+  - docs/esquema/esquema.css
+extra_javascript:
+  - docs/esquema/esquema.js
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+plugins:
+  - search:
+      lang: es

@@ -1,0 +1,111 @@
+# Práctica 3 · VLANs (802.1Q, puertos access/trunk, router-on-a-stick y DMZ)
+#
+#   Desplegar:   sudo containerlab deploy -t p3-vlans.clab.yml
+#   WebFig:      MT-LAN http://172.20.23.100   MT-WAN http://172.20.23.200   (admin / admin)
+#   Destruir:    sudo containerlab destroy -t p3-vlans.clab.yml --cleanup
+#
+# Los switches son bridges Linux con VLANs. Dentro de cada switch:
+#   bridge vlan show          -> VLAN de cada puerto (access = PVID untagged; trunk = tagged)
+#   bridge fdb show br br0    -> tabla de direcciones MAC
+name: p3-vlans
+prefix: ""
+
+mgmt:
+  network: clab-p3
+  ipv4-subnet: 172.20.23.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      network-mode: none
+
+  nodes:
+    # ---------- Switches de planta y troncal (VLAN 10=adm, 20=prog, 30=sat) ----------
+    sw-sp:          # segunda planta
+      group: lab
+      exec:
+        - lab-switch trunk:e0:10,20,30 access:e11:30 access:e12:30
+    sw-pp:          # primera planta
+      group: lab
+      exec:
+        - lab-switch trunk:e0:10,20,30 access:e1:10 access:e6:20 access:e12:30
+    sw-pb:          # planta baja
+      group: lab
+      exec:
+        - lab-switch trunk:e0:10,20,30 access:e1:10 access:e6:20
+    sw-troncal:     # cuarto de comunicaciones
+      group: lab
+      exec:
+        - lab-switch trunk:e0:10,20,30 trunk:e1:10,20,30 trunk:e2:10,20,30 trunk:e4:10,20,30
+    sw-dmz:
+      group: lab
+      exec: [lab-switch e0 e1]
+
+    # ---------- Hosts (en GNS3 eran VPCS) ----------
+    sat1:
+      group: lab
+      exec: [ip addr add 10.30.0.1/16 dev eth0, ip route add default via 10.30.0.100]
+    adm1:
+      group: lab
+      exec: [ip addr add 10.10.0.1/16 dev eth0, ip route add default via 10.10.0.100]
+    adm2:
+      group: lab
+      exec: [ip addr add 10.10.0.2/16 dev eth0, ip route add default via 10.10.0.100]
+    prog1:
+      group: lab
+      exec: [ip addr add 10.20.0.1/16 dev eth0, ip route add default via 10.20.0.100]
+    prog2:
+      group: lab
+      exec: [ip addr add 10.20.0.2/16 dev eth0, ip route add default via 10.20.0.100]
+    www:
+      group: lab
+      exec: [ip addr add 10.40.0.1/16 dev eth0, ip route add default via 10.40.0.100, lab-www]
+
+    # ---------- Prueba de MAC flooding (apartado "Simulando una MAC flood") ----------
+    # Descomentad estos dos nodos y sus dos enlaces (al final) y volved a desplegar.
+    # sat-flood:
+    #   group: lab
+    #   exec: [ip addr add 10.30.0.10/16 dev eth0, ip route add default via 10.30.0.100]
+    # sat3:
+    #   group: lab
+    #   exec: [ip addr add 10.30.0.3/16 dev eth0, ip route add default via 10.30.0.100]
+
+    # ---------- Routers Mikrotik ----------
+    mt-lan:         # ether2 = trunk (vlan10, vlan20, vlan30)   ether3 = enlace con MT-WAN
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.23.100
+      startup-config: configs/mt-lan.rsc
+    mt-wan:         # ether2 = DMZ   ether3 = enlace con MT-LAN   ether4 = Internet
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.23.200
+      startup-config: configs/mt-wan.rsc
+
+    internet:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      exec: [lab-internet 192.168.200.1/24]
+
+  links:
+    # Accesos de los hosts
+    - endpoints: ["sat1:eth0", "sw-sp:e11"]
+    - endpoints: ["adm2:eth0", "sw-pp:e1"]
+    - endpoints: ["prog2:eth0", "sw-pp:e6"]
+    - endpoints: ["adm1:eth0", "sw-pb:e1"]
+    - endpoints: ["prog1:eth0", "sw-pb:e6"]
+    # Troncales 802.1Q
+    - endpoints: ["sw-sp:e0", "sw-troncal:e0"]
+    - endpoints: ["sw-pp:e0", "sw-troncal:e1"]
+    - endpoints: ["sw-pb:e0", "sw-troncal:e2"]
+    - endpoints: ["sw-troncal:e4", "mt-lan:ether2"]
+    # Routers, DMZ e Internet
+    - endpoints: ["mt-lan:ether3", "mt-wan:ether3"]
+    - endpoints: ["mt-wan:ether2", "sw-dmz:e0"]
+    - endpoints: ["www:eth0", "sw-dmz:e1"]
+    - endpoints: ["mt-wan:ether4", "internet:eth1"]
+    # MAC flooding (descomentar junto con los nodos)
+    # - endpoints: ["sat-flood:eth0", "sw-sp:e12"]
+    # - endpoints: ["sat3:eth0", "sw-pp:e12"]

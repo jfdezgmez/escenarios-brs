@@ -1,0 +1,61 @@
+# Práctica 5.1 · Túneles (PPP sobre L2TP entre dos Mikrotik)
+#
+#   adm1, adm2 ── sw-adm ── RA-203 ══ TÚNEL ══ RD-204 ── sw-dir ── dir1
+#                  192.168.110.0/24   192.168.120.0/24   │   192.168.111.0/24
+#                                                     internet (192.168.122.0/24)
+#
+#   Desplegar:  sudo containerlab deploy -t p5.1-tuneles.clab.yml
+#   WebFig:     RA-203 http://172.20.25.203    RD-204 http://172.20.25.204   (admin / admin)
+#   Destruir:   sudo containerlab destroy -t p5.1-tuneles.clab.yml --cleanup
+name: p5-1-tuneles
+prefix: ""
+
+mgmt:
+  network: clab-p5-1
+  ipv4-subnet: 172.20.25.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      network-mode: none
+
+  nodes:
+    sw-adm: {group: lab, exec: [lab-switch e0 e1 e2]}
+    sw-dir: {group: lab, exec: [lab-switch e0 e2]}
+
+    adm1:
+      group: lab
+      exec: [ip addr add 192.168.110.111/24 dev eth0, ip route add default via 192.168.110.203]
+    adm2:            # en GNS3 era un VPCS
+      group: lab
+      exec: [ip addr add 192.168.110.112/24 dev eth0, ip route add default via 192.168.110.203]
+    dir1:
+      group: lab
+      exec: [ip addr add 192.168.111.112/24 dev eth0, ip route add default via 192.168.111.204]
+
+    ra203:           # VPN Client.  ether2 = LAN Administración   ether3 = enlace del túnel
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.25.203
+      startup-config: configs/ra203.rsc
+    rd204:           # VPN Server.  ether2 = LAN Dirección   ether3 = Internet   ether4 = enlace del túnel
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.25.204
+      startup-config: configs/rd204.rsc
+
+    internet:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      exec: [lab-internet 192.168.122.1/24]
+
+  links:
+    - endpoints: ["adm1:eth0", "sw-adm:e0"]
+    - endpoints: ["adm2:eth0", "sw-adm:e1"]
+    - endpoints: ["sw-adm:e2", "ra203:ether2"]
+    - endpoints: ["ra203:ether3", "rd204:ether4"]     # enlace "TÚNEL" (aquí capturamos)
+    - endpoints: ["rd204:ether2", "sw-dir:e2"]
+    - endpoints: ["dir1:eth0", "sw-dir:e0"]
+    - endpoints: ["rd204:ether3", "internet:eth1"]

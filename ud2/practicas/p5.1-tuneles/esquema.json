@@ -1,0 +1,163 @@
+{
+  "titulo": "Práctica 5.1 · Túnel PPP sobre L2TP entre dos Mikrotik",
+  "lienzo": [1080, 780],
+  "zonas": [
+    {"x": 20,  "y": 15,  "w": 340, "h": 600, "etiqueta": "Administración 192.168.110.0/24", "color": "azul"},
+    {"x": 380, "y": 300, "w": 300, "h": 200, "etiqueta": "«Internet» 192.168.120.0/24", "color": "naranja"},
+    {"x": 700, "y": 15,  "w": 360, "h": 545, "etiqueta": "Dirección 192.168.111.0/24", "color": "verde"},
+    {"x": 620, "y": 580, "w": 280, "h": 185, "etiqueta": "Internet 192.168.122.0/24", "color": "gris"}
+  ],
+  "nodos": {
+    "adm1":     {"tipo": "host",     "x": 100, "y": 80},
+    "adm2":     {"tipo": "host",     "x": 270, "y": 80},
+    "sw-adm":   {"tipo": "switch",   "x": 185, "y": 235},
+    "ra203":    {"tipo": "mikrotik", "x": 185, "y": 400, "etiqueta": "RA-203"},
+    "dir1":     {"tipo": "host",     "x": 760, "y": 80},
+    "sw-dir":   {"tipo": "switch",   "x": 760, "y": 235},
+    "rd204":    {"tipo": "mikrotik", "x": 760, "y": 400, "etiqueta": "RD-204", "tarjeta": "derecha"},
+    "internet": {"tipo": "internet", "x": 760, "y": 660}
+  },
+  "cables": [
+    {"a": "adm1:eth0",    "b": "sw-adm:e0"},
+    {"a": "adm2:eth0",    "b": "sw-adm:e1"},
+    {"a": "sw-adm:e2",    "b": "ra203:ether2"},
+    {"a": "ra203:ether3", "b": "rd204:ether4", "tipo": "wan"},
+    {"a": "rd204:ether2", "b": "sw-dir:e2"},
+    {"a": "dir1:eth0",    "b": "sw-dir:e0"},
+    {"a": "rd204:ether3", "b": "internet:eth1", "tipo": "wan"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario inicial: dos sedes y un enlace que hace de Internet",
+      "texto": "Los routers ya tienen sus IPs. RD-204 sale a Internet con NAT por ether3; RA-203 no tiene ruta por defecto, así que Administración no llega a Dirección. ether1 es la gestión de Containerlab y no aparece en el esquema.",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "adm1:eth0": "192.168.110.111/24",
+        "adm2:eth0": "192.168.110.112/24",
+        "dir1:eth0": "192.168.111.112/24",
+        "ra203:ether2": "192.168.110.203/24",
+        "ra203:ether3": "192.168.120.203/24",
+        "rd204:ether2": "192.168.111.204/24",
+        "rd204:ether3": "192.168.122.204/24",
+        "rd204:ether4": "192.168.120.204/24",
+        "internet:eth1": "192.168.122.1/24"
+      },
+      "notas": {
+        "adm1": "default → .203",
+        "adm2": "default → .203",
+        "dir1": "default → .204",
+        "ra203": "sin ruta por defecto",
+        "rd204": "default → 192.168.122.1\nNAT masquerade por ether3"
+      }
+    },
+    {
+      "corto": "0",
+      "titulo": "Comprobaciones iniciales, antes del túnel",
+      "texto": "Cada equipo llega a sus redes directas y Dirección ya sale a Internet. Administración no llega a Dirección: RA-203 no tiene ruta hacia 192.168.111.0/24.",
+      "enlace": "#puesta-en-marcha-y-comprobaciones-iniciales",
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "ra203"], "etiqueta": "adm1 → 192.168.110.203: responde (su puerta de enlace)", "estado": "ok"},
+        {"ruta": ["ra203", "rd204"], "etiqueta": "RA-203 → 192.168.120.204: responde (enlace directo)", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "ra203"], "etiqueta": "adm1 → dir1: sin respuesta (RA-203: no route to host)", "estado": "bloqueado"},
+        {"ruta": ["dir1", "sw-dir", "rd204", "internet"], "etiqueta": "dir1 → 8.8.8.8: responde (NAT de RD-204)", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · Servidor L2TP en RD-204",
+      "texto": "Cuatro piezas: el pool de IPs para los clientes, el perfil (IP local, pool y DNS), el secret con las credenciales y el servidor L2TP, que abre UDP 1701 y solo acepta MS-CHAPv2 y MS-CHAPv1.",
+      "enlace": "#paso-1-servidor-l2tp-en-rd-204",
+      "notas": {
+        "rd204": "default → 192.168.122.1\nNAT masquerade por ether3\npool clientes-vpn: .200.10-.200.20\nperfil clientes: local .120.204,\n  remote clientes-vpn, DNS 8.8.8.8\nsecret vpn / abc123. (l2tp)\nL2TP server: mschap2, mschap1"
+      }
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Cliente L2TP en RA-203: el túnel se levanta",
+      "texto": "RA-203 crea l2tp-vpn hacia 192.168.120.204 con el usuario vpn y recibe una IP del pool. Con add-default-route todo lo que no es de sus redes va por el túnel. En RD-204 aparece la interfaz dinámica <l2tp-vpn>.",
+      "enlace": "#paso-2-cliente-l2tp-en-ra-203",
+      "interfaces": {
+        "ra203:l2tp-vpn": "192.168.200.20 (del pool)",
+        "rd204:<l2tp-vpn>": "192.168.120.204 (local)"
+      },
+      "notas": {
+        "ra203": "default → l2tp-vpn\nl2tp-client → .120.204, user vpn\nprofile=default (sin MPPE)"
+      },
+      "tuneles": [
+        {"a": "ra203", "b": "rd204", "etiqueta": "L2TP / PPP (UDP 1701)", "curva": 70}
+      ]
+    },
+    {
+      "corto": "3a",
+      "titulo": "Paso 3 · Pruebas desde RA-203",
+      "texto": "Desde el propio router todo funciona: el origen es su IP del túnel (192.168.200.x), una red que RD-204 conoce. Para google.es hay que darle antes un DNS.",
+      "enlace": "#pruebas-desde-el-cliente-ra-203",
+      "notas": {
+        "ra203": "default → l2tp-vpn\nl2tp-client → .120.204, user vpn\nprofile=default (sin MPPE)\nDNS 8.8.8.8"
+      },
+      "flujos": [
+        {"ruta": ["ra203", "rd204"], "etiqueta": "RA-203 → 192.168.111.204: responde por el túnel", "estado": "ok"},
+        {"ruta": ["ra203", "rd204", "sw-dir", "dir1"], "etiqueta": "RA-203 → dir1: responde", "estado": "ok"},
+        {"ruta": ["ra203", "rd204", "internet"], "etiqueta": "RA-203 → google.es: sale por el túnel y el NAT de RD-204", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "3b",
+      "titulo": "Paso 3 · El problema: falta la ruta de vuelta",
+      "texto": "El ping de adm1 llega a dir1, pero la respuesta va a 192.168.110.111 y RD-204 no tiene ruta hacia 192.168.110.0/24: la envía por su ruta por defecto, hacia Internet, y se pierde. Se ve con tcpdump en eth1 del nodo internet.",
+      "enlace": "#el-problema-ping-de-adm1-a-dir1",
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "ra203", "rd204", "sw-dir", "dir1"], "etiqueta": "adm1 → dir1 (ida): llega por el túnel", "estado": "ok"},
+        {"ruta": ["dir1", "sw-dir", "rd204", "internet"], "etiqueta": "dir1 → adm1 (vuelta): RD-204 la manda a Internet y se pierde", "estado": "bloqueado"}
+      ]
+    },
+    {
+      "corto": "3c",
+      "titulo": "Paso 3 · La solución: ruta hacia la LAN del cliente",
+      "texto": "RD-204 necesita saber que 192.168.110.0/24 está detrás del túnel: ruta estática por <l2tp-vpn> (opción A) o, más robusto, routes= en el secret, que crea la ruta en cada conexión (opción B). Administración sale ya a Internet a través de Dirección.",
+      "enlace": "#la-solucion-ruta-hacia-la-lan-del-cliente",
+      "notas": {
+        "rd204": "default → 192.168.122.1\nNAT masquerade por ether3\npool clientes-vpn: .200.10-.200.20\nperfil clientes: local .120.204,\n  remote clientes-vpn, DNS 8.8.8.8\nsecret vpn / abc123. (l2tp)\nL2TP server: mschap2, mschap1\n110.0/24 → <l2tp-vpn> (o routes=)"
+      },
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "ra203", "rd204", "sw-dir", "dir1"], "etiqueta": "adm1 → dir1: responde (ida y vuelta por el túnel)", "estado": "ok"},
+        {"ruta": ["adm1", "sw-adm", "ra203", "rd204", "internet"], "etiqueta": "adm1 → 8.8.8.8: responde (sale con la IP de Dirección)", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "4.1",
+      "titulo": "Paso 4.1 · Captura del enlace: L2TP no cifra",
+      "texto": "Se captura en eth2 del contenedor ra203 (su ether3). Dentro de UDP 1701 → L2TP → PPP aparece el paquete original entero: IP 192.168.110.111 → 192.168.111.112 e ICMP en claro, igual que la negociación PPP y el usuario vpn.",
+      "enlace": "#41-capturar-el-enlace-entre-los-routers",
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "ra203", "rd204", "sw-dir", "dir1"], "etiqueta": "adm1 → dir1: en el enlace se lee todo (UDP 1701, PPP, IP e ICMP en claro)", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "4.2",
+      "titulo": "Paso 4.2 · L2TP/IPsec",
+      "texto": "Con use-ipsec, RouterOS envuelve el UDP 1701 en IPsec. La misma captura sin filtro solo muestra ESP (o UDP 500/4500 al negociar): desaparecen L2TP, PPP, las IPs internas y el ICMP.",
+      "enlace": "#42-l2tpipsec",
+      "notas": {
+        "ra203": "default → l2tp-vpn\nl2tp-client → .120.204, user vpn\nprofile=default (sin MPPE)\nDNS 8.8.8.8\nuse-ipsec=yes + ipsec-secret",
+        "rd204": "default → 192.168.122.1\nNAT masquerade por ether3\npool clientes-vpn: .200.10-.200.20\nperfil clientes: local .120.204,\n  remote clientes-vpn, DNS 8.8.8.8\nsecret vpn / abc123. (l2tp)\nL2TP server: mschap2, mschap1\n110.0/24 → <l2tp-vpn> (o routes=)\nuse-ipsec=required + ipsec-secret"
+      },
+      "tuneles": [
+        {"a": "ra203", "b": "rd204", "etiqueta": "IPsec ESP (envuelve L2TP)", "curva": -110}
+      ],
+      "flujos": [
+        {"ruta": ["adm1", "sw-adm", "ra203", "rd204", "sw-dir", "dir1"], "etiqueta": "adm1 → dir1: responde; en el enlace solo se ve ESP", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "4.3",
+      "titulo": "Paso 4.3 · Endurecer la autenticación",
+      "texto": "Con el canal ya cifrado, se quita MS-CHAPv1 del servidor y se cambia la contraseña abc123. del secret por una larga.",
+      "enlace": "#43-endurecer-la-autenticacion",
+      "notas": {
+        "rd204": "default → 192.168.122.1\nNAT masquerade por ether3\npool clientes-vpn: .200.10-.200.20\nperfil clientes: local .120.204,\n  remote clientes-vpn, DNS 8.8.8.8\nsecret vpn / clave larga (l2tp)\nL2TP server: solo mschap2\n110.0/24 → <l2tp-vpn> (o routes=)\nuse-ipsec=required + ipsec-secret"
+      }
+    }
+  ]
+}

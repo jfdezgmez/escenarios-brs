@@ -1,0 +1,2 @@
+Carpeta montada en /etc/wireguard de adm1.
+Aquí quedan privatekey, publickey y wireguardclient.conf.

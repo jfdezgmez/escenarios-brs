@@ -1,0 +1,27 @@
+#!/bin/bash
+# Control de strongSwan (IKE) en los contenedores, que no tienen systemd.
+#
+#   lab-ipsec start    arranca el demonio charon y carga /etc/swanctl/conf.d/*.conf
+#   lab-ipsec reload   recarga la configuración tras editar los ficheros
+#   lab-ipsec stop     detiene charon (se borran las SA)
+#   lab-ipsec status   conexiones cargadas y SA establecidas
+#   lab-ipsec log      sigue el log de charon
+CHARON=/usr/lib/ipsec/charon
+LOG=/var/log/charon.log
+
+start() {
+    if ! swanctl --stats >/dev/null 2>&1; then
+        rm -f /var/run/charon.vici /var/run/charon.pid
+        nohup "$CHARON" >>"$LOG" 2>&1 &
+        for _ in $(seq 1 30); do swanctl --stats >/dev/null 2>&1 && break; sleep 0.3; done
+    fi
+    swanctl --load-all
+}
+case "$1" in
+    start)  start ;;
+    reload) swanctl --load-all ;;
+    stop)   pkill -x charon; rm -f /var/run/charon.vici; echo "charon detenido" ;;
+    status) swanctl --list-conns; echo; swanctl --list-sas ;;
+    log)    tail -f "$LOG" ;;
+    *) sed -n '3,9p' "$0"; exit 1 ;;
+esac

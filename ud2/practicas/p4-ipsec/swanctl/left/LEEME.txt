@@ -1,0 +1,3 @@
+Aquí van los ficheros *.conf de strongSwan (swanctl) de left.
+Se montan dentro del contenedor en /etc/swanctl/conf.d
+Tras editarlos: lab-ipsec reload

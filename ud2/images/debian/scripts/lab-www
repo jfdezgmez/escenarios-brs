@@ -1,0 +1,7 @@
+#!/bin/bash
+# Levanta la web de pruebas (HTTP 80 / HTTPS 443) en el nodo.
+# Uso: lab-www ["texto de la página"]
+mkdir -p /var/www/lab
+echo "<html><body><h1>${1:-Esto es un test www} ($(hostname))</h1></body></html>" > /var/www/lab/index.html
+nginx -t -q && nginx
+echo "[lab-www] nginx escuchando en 80/tcp y 443/tcp"

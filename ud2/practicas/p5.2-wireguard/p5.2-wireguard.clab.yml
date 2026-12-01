@@ -1,0 +1,63 @@
+# Práctica 5.2 · VPN de acceso remoto con WireGuard (servidor en Mikrotik)
+#
+#   Domicilio 192.168.110.0/24                 Internet 192.168.122.0/24            Empresa 192.168.111.0/24
+#   adm1 ── sw-casa ── gateway (.100) ───────── internet (.1) ───────── RD-204 (.204) ── sw-empresa ── dir1
+#
+#   Desplegar:  sudo containerlab deploy -t p5.2-wireguard.clab.yml
+#   WebFig:     RD-204 http://172.20.26.204   (admin / admin)
+#   Destruir:   sudo containerlab destroy -t p5.2-wireguard.clab.yml --cleanup
+#
+# La carpeta ./wireguard/adm1 se monta en /etc/wireguard de adm1: las claves y el
+# fichero wireguardclient.conf no se pierden al destruir el laboratorio.
+name: p5-2-wireguard
+prefix: ""
+
+mgmt:
+  network: clab-p5-2
+  ipv4-subnet: 172.20.26.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      network-mode: none
+
+  nodes:
+    sw-casa:    {group: lab, exec: [lab-switch e0 e1]}
+    sw-empresa: {group: lab, exec: [lab-switch e0 e2]}
+
+    adm1:            # equipo del empleado en su casa
+      group: lab
+      binds: [wireguard/adm1:/etc/wireguard]
+      exec: [ip addr add 192.168.110.111/24 dev eth0, ip route add default via 192.168.110.100]
+    gateway:         # router doméstico: NAT hacia Internet
+      group: lab
+      exec:
+        - lab-router
+        - ip addr add 192.168.110.100/24 dev eth0
+        - ip addr add 192.168.122.100/24 dev eth1
+        - ip route add default via 192.168.122.1
+        - iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
+    dir1:            # equipo dentro de la empresa
+      group: lab
+      exec: [ip addr add 192.168.111.112/24 dev eth0, ip route add default via 192.168.111.204, lab-www]
+
+    rd204:           # VPN Server.  ether2 = Internet   ether3 = LAN empresa
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.26.204
+      startup-config: configs/rd204.rsc
+
+    internet:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      exec: [lab-internet 192.168.122.1/24]
+
+  links:
+    - endpoints: ["adm1:eth0", "sw-casa:e0"]
+    - endpoints: ["sw-casa:e1", "gateway:eth0"]
+    - endpoints: ["gateway:eth1", "internet:eth1"]
+    - endpoints: ["rd204:ether2", "internet:eth2"]   # enlace del VPN Server con Internet (aquí capturamos)
+    - endpoints: ["rd204:ether3", "sw-empresa:e2"]
+    - endpoints: ["dir1:eth0", "sw-empresa:e0"]

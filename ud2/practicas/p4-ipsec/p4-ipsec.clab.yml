@@ -1,0 +1,53 @@
+# Práctica 4 · IPsec con strongSwan (host a host y sitio a sitio)
+#
+#   pc-left ── left ════ "Internet" ════ right ── pc-right
+#   10.1.0.0/24    192.168.22.11   192.168.22.12    10.2.0.0/24
+#
+#   Desplegar:  sudo containerlab deploy -t p4-ipsec.clab.yml
+#   Destruir:   sudo containerlab destroy -t p4-ipsec.clab.yml --cleanup
+#
+# La configuración de strongSwan de left y right vive en ./swanctl/left y ./swanctl/right
+# (se montan en /etc/swanctl/conf.d): podéis editarla desde VS Code y no se pierde al destruir.
+# Control del servicio dentro de left/right:  lab-ipsec start | reload | status | stop | log
+name: p4-ipsec
+prefix: ""
+
+mgmt:
+  network: clab-p4
+  ipv4-subnet: 172.20.24.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      network-mode: none
+
+  nodes:
+    left:
+      group: lab
+      binds: [swanctl/left:/etc/swanctl/conf.d]
+      exec:
+        - lab-router
+        - ip addr add 192.168.22.11/24 dev eth0
+        - ip addr add 10.1.0.1/24 dev eth1
+        - ip route add 10.2.0.0/24 via 192.168.22.12
+    right:
+      group: lab
+      binds: [swanctl/right:/etc/swanctl/conf.d]
+      exec:
+        - lab-router
+        - ip addr add 192.168.22.12/24 dev eth0
+        - ip addr add 10.2.0.1/24 dev eth1
+        - ip route add 10.1.0.0/24 via 192.168.22.11
+    pc-left:
+      group: lab
+      exec: [ip addr add 10.1.0.10/24 dev eth0, ip route add default via 10.1.0.1]
+    pc-right:
+      group: lab
+      exec: [ip addr add 10.2.0.10/24 dev eth0, ip route add default via 10.2.0.1, lab-www]
+
+  links:
+    - endpoints: ["left:eth0", "right:eth0"]      # enlace "Internet" (aquí capturamos)
+    - endpoints: ["pc-left:eth0", "left:eth1"]
+    - endpoints: ["pc-right:eth0", "right:eth1"]

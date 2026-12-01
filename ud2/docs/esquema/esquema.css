@@ -1,0 +1,136 @@
+/* Esquema interactivo de las prácticas. Usa los colores del tema de MkDocs Material
+   (claro y oscuro) mediante sus variables --md-*. */
+.esquema-red {
+  --esq-fg: var(--md-default-fg-color, #1f2328);
+  --esq-fg2: var(--md-default-fg-color--light, #59636e);
+  --esq-fondo: var(--md-default-bg-color, #ffffff);
+  --esq-borde: var(--md-default-fg-color--lightest, #d0d7de);
+  --esq-acento: #e8590c;
+  --esq-ok: #2f9e44;
+  --esq-bloq: #e03131;
+  --esq-troncal: #7048e8;
+  --esq-tunel: #1c7ed6;
+  border: 1px solid var(--esq-borde);
+  border-radius: 12px;
+  padding: 0.8rem;
+  margin: 1.2rem 0;
+  background: var(--esq-fondo);
+  font-size: 0.75rem;
+  outline: none;
+}
+.esquema-red:not(.listo) {
+  padding: 1rem;
+  color: var(--esq-fg2);
+  font-style: italic;
+}
+[data-md-color-scheme="slate"] .esquema-red {
+  --esq-acento: #ff922b;
+  --esq-ok: #51cf66;
+  --esq-bloq: #ff6b6b;
+  --esq-troncal: #9775fa;
+  --esq-tunel: #4dabf7;
+}
+
+/* Cabecera y botones de pasos */
+.esq-cabecera { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+.esq-titulo { font-weight: 700; font-size: 0.85rem; color: var(--esq-fg); }
+.esq-pasos { display: flex; flex-wrap: wrap; gap: 0.3rem; flex: 1 1 18rem; justify-content: flex-end; min-width: 0; }
+.esq-paso, .esq-btn {
+  border: 1px solid var(--esq-borde);
+  background: transparent;
+  color: var(--esq-fg);
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+}
+.esq-paso.hecho { border-color: var(--esq-ok); color: var(--esq-ok); }
+.esq-paso.activo { background: var(--esq-acento); border-color: var(--esq-acento); color: #fff; font-weight: 700; }
+.esq-btn:disabled { opacity: 0.35; cursor: default; }
+.esq-paso:focus-visible, .esq-btn:focus-visible, .esquema-red:focus-visible { outline: 2px solid var(--esq-acento); outline-offset: 2px; }
+
+.esq-lienzo { overflow-x: auto; margin: 0.6rem 0; }
+.esq-lienzo svg { width: 100%; min-width: 640px; height: auto; display: block; }
+
+.esq-info { border-left: 4px solid var(--esq-acento); padding: 0.3rem 0.7rem; }
+.esq-info-titulo { font-weight: 700; color: var(--esq-fg); }
+.esq-info-texto { color: var(--esq-fg2); white-space: pre-line; }
+.esq-pie { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.esq-enlace { font-size: 0.72rem; }
+.esq-leyenda { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-top: 0.6rem; color: var(--esq-fg2); font-size: 0.68rem; }
+.esq-leyenda span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.esq-leyenda i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
+.ley-nuevo { background: var(--esq-acento); }
+.ley-hecho { background: var(--esq-fg2); opacity: 0.5; }
+.ley-ok { background: var(--esq-ok); height: 3px !important; }
+.ley-bloq { background: var(--esq-bloq); height: 3px !important; }
+.ley-troncal { background: var(--esq-troncal); height: 4px !important; }
+
+/* SVG */
+.esquema-red svg text { font-family: var(--md-text-font-family, system-ui), sans-serif; fill: var(--esq-fg); }
+.zona { stroke-width: 1.5; stroke-dasharray: 6 4; fill-opacity: 0.09; stroke-opacity: 0.7; }
+.zona-etiqueta { font-size: 13px; font-weight: 700; }
+.zona-azul { fill: #1c7ed6; stroke: #1c7ed6; }       .esquema-red text.zona-txt-azul { fill: #1c7ed6; }
+.zona-verde { fill: #2f9e44; stroke: #2f9e44; }      .esquema-red text.zona-txt-verde { fill: #2f9e44; }
+.zona-naranja { fill: #e8590c; stroke: #e8590c; }    .esquema-red text.zona-txt-naranja { fill: #e8590c; }
+.zona-rojo { fill: #e03131; stroke: #e03131; }       .esquema-red text.zona-txt-rojo { fill: #e03131; }
+.zona-morado { fill: #7048e8; stroke: #7048e8; }     .esquema-red text.zona-txt-morado { fill: #7048e8; }
+.zona-gris { fill: #868e96; stroke: #868e96; }       .esquema-red text.zona-txt-gris { fill: #868e96; }
+[data-md-color-scheme="slate"] .zona { fill-opacity: 0.14; }
+
+.cable { stroke: var(--esq-fg2); stroke-width: 2; }
+.cable-troncal { stroke: var(--esq-troncal); stroke-width: 4.5; }
+.cable-wan { stroke: var(--esq-fg2); stroke-width: 2.5; stroke-dasharray: 9 5; }
+.cable.nuevo { stroke: var(--esq-acento); }
+.ifc-fondo { fill: var(--esq-fondo); stroke: var(--esq-borde); }
+.esquema-red text.ifc-txt { font-size: 10px; fill: var(--esq-fg2); font-family: var(--md-code-font-family, monospace), monospace; }
+.cable-etiqueta rect { fill: var(--esq-fondo); stroke: var(--esq-troncal); }
+.esquema-red .cable-etiqueta text { font-size: 10.5px; fill: var(--esq-troncal); font-weight: 600; text-anchor: middle; }
+
+.ic-cuerpo { fill: var(--esq-fondo); stroke: var(--esq-fg); stroke-width: 2; }
+.ic-pantalla { fill: var(--esq-fg2); fill-opacity: 0.18; stroke: none; }
+.ic-trazo { fill: none; stroke: var(--esq-fg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.esquema-red text.ic-marca { font-size: 8.5px; fill: var(--esq-fg2); font-weight: 600; }
+.nodo-switch .ic-cuerpo { fill: #1c7ed6; fill-opacity: 0.12; stroke: #1c7ed6; }
+.nodo-switch .ic-trazo { stroke: #1c7ed6; }
+.nodo-router .ic-cuerpo { fill: #2f9e44; fill-opacity: 0.14; stroke: #2f9e44; }
+.nodo-router .ic-trazo { stroke: #2f9e44; }
+.nodo-mikrotik .ic-cuerpo { fill: #e03131; fill-opacity: 0.12; stroke: #c92a2a; }
+.nodo-mikrotik .ic-trazo { stroke: #c92a2a; }
+.nodo-internet .ic-cuerpo { fill: #868e96; fill-opacity: 0.15; stroke: #868e96; }
+.nodo-servidor .ic-cuerpo { stroke: #7048e8; }
+.nodo-atacante .ic-cuerpo { stroke: #e03131; }
+.nodo-atacante .ic-trazo { stroke: #e03131; stroke-width: 3; }
+.nodo.nuevo .ic-cuerpo { stroke: var(--esq-acento); stroke-width: 3; }
+.esquema-red text.nodo-nombre { font-size: 13px; font-weight: 700; }
+
+.tarjeta { fill: var(--esq-fondo); stroke: var(--esq-borde); }
+.esquema-red text.tarjeta-txt { font-size: 10.5px; fill: var(--esq-fg2); }
+.esquema-red text.tarjeta-txt.mono { font-family: var(--md-code-font-family, monospace), monospace; }
+.esquema-red text.tarjeta-txt.nuevo { fill: var(--esq-acento); font-weight: 700; }
+
+.tunel { fill: none; stroke: var(--esq-tunel); stroke-width: 14; stroke-opacity: 0.22; stroke-linecap: round; }
+.tunel.nuevo { stroke: var(--esq-acento); stroke-opacity: 0.3; }
+.tunel-borde { fill: none; stroke: var(--esq-tunel); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.tunel-etiqueta rect { fill: var(--esq-tunel); }
+.tunel-etiqueta.nuevo rect { fill: var(--esq-acento); }
+.esquema-red .tunel-etiqueta text { fill: #fff; font-size: 11px; font-weight: 700; text-anchor: middle; }
+
+.flujo { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 10 6; animation: esq-flujo 1s linear infinite; }
+.flujo-ok { stroke: var(--esq-ok); }
+.flujo-ok-punta { fill: var(--esq-ok); }
+.flujo-bloqueado { stroke: var(--esq-bloq); }
+.flujo-corte { stroke: var(--esq-bloq); stroke-width: 4; stroke-linecap: round; }
+.flujo-num.ok circle { fill: var(--esq-ok); }
+.flujo-num.bloqueado circle { fill: var(--esq-bloq); }
+.esquema-red .flujo-num text { fill: #fff; font-size: 12px; font-weight: 700; }
+.esq-flujos { margin: 0.3rem 0 0 1.4rem !important; padding: 0; }
+.esq-flujos li { margin: 0.1rem 0 !important; color: var(--esq-fg); }
+.esq-flujos li::marker { font-weight: 700; }
+.esq-flujos li.ok::marker { color: var(--esq-ok); }
+.esq-flujos li.bloqueado::marker { color: var(--esq-bloq); }
+.esq-flujo-marca { font-weight: 700; margin-right: 0.35rem; }
+.esq-flujos li.ok .esq-flujo-marca { color: var(--esq-ok); }
+.esq-flujos li.bloqueado .esq-flujo-marca { color: var(--esq-bloq); }
+@keyframes esq-flujo { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { .flujo { animation: none; } }

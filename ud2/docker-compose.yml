@@ -1,0 +1,13 @@
+# Web de la documentación de la UD2 con los esquemas interactivos de cada práctica.
+#   docker compose up        ->  http://localhost:8000
+# Se recarga sola al editar cualquier README o esquema.json.
+# MkDocs necesita su configuración fuera de la carpeta que publica: se monta aparte.
+services:
+  docs:
+    image: squidfunk/mkdocs-material:9.5.49
+    command: serve --dev-addr=0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/docs/ud2:ro
+      - ./mkdocs.yml:/docs/mkdocs.yml:ro

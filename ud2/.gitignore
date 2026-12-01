@@ -1,0 +1,16 @@
+# Carpetas que genera Containerlab al desplegar
+clab-*/
+.*.clab.yml.bak
+*.clab.yml.bak
+
+# Imágenes de Mikrotik descargadas, capturas y claves privadas
+*.vmdk
+*.vmdk.zip
+*.qcow2
+*.pcap
+*.pcapng
+**/wireguard/*/privatekey
+**/wireguard/*/*.conf
+
+# Web de la documentación generada con mkdocs build
+site/

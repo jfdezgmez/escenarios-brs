@@ -1,0 +1,259 @@
+{
+  "titulo": "Práctica 4 · IPsec con strongSwan (host a host y sitio a sitio)",
+  "lienzo": [
+    1060,
+    470
+  ],
+  "zonas": [
+    {
+      "x": 20,
+      "y": 15,
+      "w": 415,
+      "h": 440,
+      "etiqueta": "Santiago · 10.1.0.0/24",
+      "color": "azul"
+    },
+    {
+      "x": 450,
+      "y": 15,
+      "w": 200,
+      "h": 440,
+      "etiqueta": "«Internet» 192.168.22.0/24",
+      "color": "gris"
+    },
+    {
+      "x": 665,
+      "y": 15,
+      "w": 375,
+      "h": 440,
+      "etiqueta": "Madrid · 10.2.0.0/24",
+      "color": "verde"
+    }
+  ],
+  "nodos": {
+    "pc-left": {
+      "tipo": "host",
+      "x": 105,
+      "y": 175
+    },
+    "left": {
+      "tipo": "router",
+      "x": 320,
+      "y": 175
+    },
+    "right": {
+      "tipo": "router",
+      "x": 780,
+      "y": 175
+    },
+    "pc-right": {
+      "tipo": "servidor",
+      "x": 970,
+      "y": 175
+    }
+  },
+  "cables": [
+    {
+      "a": "left:eth0",
+      "b": "right:eth0",
+      "tipo": "wan"
+    },
+    {
+      "a": "pc-left:eth0",
+      "b": "left:eth1"
+    },
+    {
+      "a": "pc-right:eth0",
+      "b": "right:eth1"
+    }
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario inicial: todo funciona sin cifrar",
+      "texto": "left y right son los extremos IPsec y las pasarelas de cada sede. Ya tienen rutas hacia la red del otro, así que hay conectividad desde el principio, sin cifrar. La configuración de strongSwan va en swanctl/left y swanctl/right (montadas en /etc/swanctl/conf.d).",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "left:eth0": "192.168.22.11/24",
+        "left:eth1": "10.1.0.1/24",
+        "right:eth0": "192.168.22.12/24",
+        "right:eth1": "10.2.0.1/24",
+        "pc-left:eth0": "10.1.0.10/24",
+        "pc-right:eth0": "10.2.0.10/24"
+      },
+      "notas": {
+        "left": "reenvío activado\n10.2.0.0/24 → .12",
+        "right": "reenvío activado\n10.1.0.0/24 → .11",
+        "pc-left": "default → 10.1.0.1",
+        "pc-right": "default → 10.2.0.1\nweb 80/443"
+      }
+    },
+    {
+      "corto": "0",
+      "titulo": "Puesta en marcha y captura sin cifrar",
+      "texto": "Captura en eth0 de left (el enlace «Internet») y lanza un ping de left a right y un curl de pc-left a pc-right. Se ve todo: el ICMP con sus IPs y el HTTP completo. Es la captura de referencia del «antes».",
+      "enlace": "#puesta-en-marcha-y-captura-sin-cifrar",
+      "notas": {
+        "left": "reenvío activado\n10.2.0.0/24 → .12\ntcpdump -nni eth0 not arp"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "left",
+            "right"
+          ],
+          "etiqueta": "left → 192.168.22.12: ping, ICMP en claro",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "pc-left",
+            "left",
+            "right",
+            "pc-right"
+          ],
+          "etiqueta": "pc-left → 10.2.0.10: curl, HTTP legible en la captura",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · IPsec host a host en modo transporte",
+      "texto": "Cada extremo tiene su host2host.conf: IKEv2, autenticación con PSK («abc123.»), modo transporte y ESP aes128-sha1. Con start_action = trap la SA se negocia con el primer paquete. Protege solo el tráfico entre 192.168.22.11 y .12.",
+      "enlace": "#paso-1-ipsec-host-a-host-en-modo-transporte",
+      "notas": {
+        "left": "reenvío activado\n10.2.0.0/24 → .12\nswanctl/left/host2host.conf\nleft-right · IKEv2 · PSK\nid 192.168.22.11\nmode = transport\nesp_proposals = aes128-sha1\nstart_action = trap",
+        "right": "reenvío activado\n10.1.0.0/24 → .11\nswanctl/right/host2host.conf\nright-left · IKEv2 · PSK\nid 192.168.22.12\nmode = transport\nesp_proposals = aes128-sha1\nstart_action = trap"
+      },
+      "tuneles": [
+        {
+          "a": "left",
+          "b": "right",
+          "etiqueta": "IKEv2 · ESP transporte",
+          "curva": 80
+        }
+      ]
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Establecer la conexión e interpretar el estado",
+      "texto": "lab-ipsec start en los dos equipos. El primer ping de left dispara la negociación (puede perderse); después swanctl --list-sas muestra la IKE SA ESTABLISHED y la CHILD SA INSTALLED, TRANSPORT, con selectores /32 y contadores que suben.",
+      "enlace": "#paso-2-establecer-la-conexion-e-interpretar-el-estado",
+      "notas": {
+        "left": "reenvío activado\n10.2.0.0/24 → .12\nswanctl/left/host2host.conf\nleft-right · IKEv2 · PSK\nid 192.168.22.11\nmode = transport\nesp_proposals = aes128-sha1\nstart_action = trap\nlab-ipsec start",
+        "right": "reenvío activado\n10.1.0.0/24 → .11\nswanctl/right/host2host.conf\nright-left · IKEv2 · PSK\nid 192.168.22.12\nmode = transport\nesp_proposals = aes128-sha1\nstart_action = trap\nlab-ipsec start\nSA: INSTALLED, TRANSPORT"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "left",
+            "right"
+          ],
+          "etiqueta": "left → 192.168.22.12: ping -c3; el primero dispara IKE y puede perderse",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · Análisis del tráfico ESP",
+      "texto": "En la captura de eth0: IKE_SA_INIT por UDP 500, IKE_AUTH por UDP 4500 y el ping convertido en ESP (protocolo 50). Del ESP solo se ven las IPs de left y right, el SPI y el número de secuencia. El curl entre las redes sigue en claro.",
+      "enlace": "#paso-3-analisis-del-trafico-esp",
+      "flujos": [
+        {
+          "ruta": [
+            "left",
+            "right"
+          ],
+          "etiqueta": "IKE: IKE_SA_INIT (UDP 500) y IKE_AUTH (UDP 4500)",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "left",
+            "right"
+          ],
+          "etiqueta": "left → 192.168.22.12: ping cifrado, ESP (SPI + secuencia)",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "pc-left",
+            "left",
+            "right",
+            "pc-right"
+          ],
+          "etiqueta": "pc-left → 10.2.0.10: curl sigue en claro (fuera de los selectores)",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Modo túnel y comparación de tamaños",
+      "texto": "Cambia mode = transport por mode = tunnel en los dos ficheros, lab-ipsec reload y fuerza una SA nueva. La CHILD SA pasa a TUNNEL y la trama ESP del ping crece de 150 a 166 bytes: 16, no 20, por el relleno de AES-CBC.",
+      "enlace": "#paso-4-modo-tunel-y-comparacion-de-tamanos",
+      "notas": {
+        "left": "reenvío activado\n10.2.0.0/24 → .12\nswanctl/left/host2host.conf\nleft-right · IKEv2 · PSK\nid 192.168.22.11\nmode = tunnel\nesp_proposals = aes128-sha1\nstart_action = trap\nlab-ipsec reload",
+        "right": "reenvío activado\n10.1.0.0/24 → .11\nswanctl/right/host2host.conf\nright-left · IKEv2 · PSK\nid 192.168.22.12\nmode = tunnel\nesp_proposals = aes128-sha1\nstart_action = trap\nlab-ipsec reload\nSA: INSTALLED, TUNNEL"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "left",
+            "right"
+          ],
+          "etiqueta": "left → 192.168.22.12: ESP de 166 bytes (150 en transporte)",
+          "estado": "ok"
+        }
+      ],
+      "tuneles": [
+        {
+          "a": "left",
+          "b": "right",
+          "etiqueta": "IKEv2 · ESP túnel (host a host)",
+          "curva": 80
+        }
+      ]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · IPsec sitio a sitio",
+      "texto": "host2host.conf pasa a .conf.off y cada pasarela carga site2site.conf: modo túnel entre 10.1.0.0/24 y 10.2.0.0/24, identidades santiago.lab y madrid.lab, aes256-sha256-modp2048 (PFS) y DPD. En eth0 solo se ve ESP; en eth1, el tráfico en claro. El ping entre left y right ya no va cifrado.",
+      "enlace": "#paso-5-ipsec-sitio-a-sitio",
+      "notas": {
+        "left": "reenvío activado\n10.2.0.0/24 → .12\nhost2host.conf.off\nswanctl/left/site2site.conf\nsantiago-madrid · PSK\nid santiago.lab\nmode = tunnel\nlocal_ts 10.1.0.0/24\nremote_ts 10.2.0.0/24\naes256-sha256-modp2048\ndpd_delay = 30s",
+        "right": "reenvío activado\n10.1.0.0/24 → .11\nhost2host.conf.off\nswanctl/right/site2site.conf\nmadrid-santiago · PSK\nid madrid.lab\nmode = tunnel\nlocal_ts 10.2.0.0/24\nremote_ts 10.1.0.0/24\naes256-sha256-modp2048\ndpd_delay = 30s"
+      },
+      "tuneles": [
+        {
+          "a": "left",
+          "b": "right",
+          "etiqueta": "IKEv2 · ESP túnel · 10.1.0.0/24 ↔ 10.2.0.0/24",
+          "curva": 80
+        }
+      ],
+      "flujos": [
+        {
+          "ruta": [
+            "pc-left",
+            "left",
+            "right",
+            "pc-right"
+          ],
+          "etiqueta": "pc-left → 10.2.0.10: ping y curl; en eth0 solo ESP, en eth1 en claro",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "left",
+            "right"
+          ],
+          "etiqueta": "left → 192.168.22.12: responde, pero ya no va cifrado (fuera de los selectores)",
+          "estado": "ok"
+        }
+      ]
+    }
+  ]
+}

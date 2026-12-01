@@ -1,0 +1,121 @@
+# Práctica 2 · Firewall (iptables en Linux + firewall de RouterOS en Mikrotik)
+#
+#   Desplegar:  sudo containerlab deploy -t p2-firewall.clab.yml
+#   WebFig RDE: http://172.20.22.203   (admin / admin)
+#   Destruir:   sudo containerlab destroy -t p2-firewall.clab.yml --cleanup
+#
+# Las reglas iptables que guardéis con  iptables-save > /etc/iptables/rules.v4
+# quedan en la carpeta ./persist/<nodo>/ y se restauran solas al volver a desplegar.
+name: p2-firewall
+prefix: ""
+
+mgmt:
+  network: clab-p2
+  ipv4-subnet: 172.20.22.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      network-mode: none
+
+  nodes:
+    # ---------- Switches ----------
+    sw-adm: {group: lab, exec: [lab-switch e0 e1 e2]}
+    sw-dir: {group: lab, exec: [lab-switch e0 e1]}
+    sw-sat: {group: lab, exec: [lab-switch e0 e1 e2 e3]}
+    sw-dmz: {group: lab, exec: [lab-switch e0 e1 e2]}
+
+    # ---------- Hosts ----------
+    adm1:
+      group: lab
+      binds: [persist/adm1:/etc/iptables]
+      exec:
+        - ip addr add 192.168.110.111/24 dev eth0
+        - ip route add default via 192.168.110.201
+    adm2:            # en GNS3 era un VPCS: solo se usa para pruebas
+      group: lab
+      exec:
+        - ip addr add 192.168.110.112/24 dev eth0
+        - ip route add default via 192.168.110.201
+    dir1:
+      group: lab
+      binds: [persist/dir1:/etc/iptables]
+      exec:
+        - ip addr add 192.168.111.112/24 dev eth0
+        - ip route add default via 192.168.111.201
+    sat1:
+      group: lab
+      binds: [persist/sat1:/etc/iptables]
+      exec:
+        - ip addr add 192.168.112.113/24 dev eth0
+        - ip route add 192.168.110.0/24 via 192.168.112.201
+        - ip route add 192.168.111.0/24 via 192.168.112.201
+        - ip route add default via 192.168.112.202
+    sat2:            # en GNS3 era un VPCS: solo se usa para pruebas
+      group: lab
+      exec:
+        - ip addr add 192.168.112.114/24 dev eth0
+        - ip route add 192.168.110.0/24 via 192.168.112.201
+        - ip route add 192.168.111.0/24 via 192.168.112.201
+        - ip route add default via 192.168.112.202
+    www:
+      group: lab
+      binds: [persist/www:/etc/iptables]
+      exec:
+        - ip addr add 192.168.120.121/24 dev eth0
+        - ip route add 192.168.110.0/24 via 192.168.120.202
+        - ip route add 192.168.111.0/24 via 192.168.120.202
+        - ip route add 192.168.112.0/24 via 192.168.120.202
+        - ip route add default via 192.168.120.203
+        - lab-www
+
+    # ---------- Puertas de enlace Linux ----------
+    rl:              # eth0=adm  eth1=dir  eth2=sat
+      group: lab
+      binds: [persist/rl:/etc/iptables]
+      exec:
+        - lab-router
+        - ip addr add 192.168.110.201/24 dev eth0
+        - ip addr add 192.168.111.201/24 dev eth1
+        - ip addr add 192.168.112.201/24 dev eth2
+        - ip route add default via 192.168.112.202
+    rdi:             # eth0=sat  eth1=dmz
+      group: lab
+      binds: [persist/rdi:/etc/iptables]
+      exec:
+        - lab-router
+        - ip addr add 192.168.112.202/24 dev eth0
+        - ip addr add 192.168.120.202/24 dev eth1
+        - ip route add 192.168.110.0/24 via 192.168.112.201
+        - ip route add 192.168.111.0/24 via 192.168.112.201
+        - ip route add default via 192.168.120.203
+
+    # ---------- Router perimetral Mikrotik ----------
+    rde:             # ether1=gestión  ether2=dmz  ether3=ext (Internet)
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.22.203
+      startup-config: configs/rde.rsc
+
+    # ---------- "Internet" (operador + salida real a Internet por NAT) ----------
+    internet:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-debian:latest
+      exec: [lab-internet 192.168.200.1/24]
+
+  links:
+    - endpoints: ["adm1:eth0", "sw-adm:e0"]
+    - endpoints: ["adm2:eth0", "sw-adm:e1"]
+    - endpoints: ["sw-adm:e2", "rl:eth0"]
+    - endpoints: ["dir1:eth0", "sw-dir:e0"]
+    - endpoints: ["sw-dir:e1", "rl:eth1"]
+    - endpoints: ["sat1:eth0", "sw-sat:e0"]
+    - endpoints: ["sat2:eth0", "sw-sat:e1"]
+    - endpoints: ["sw-sat:e2", "rl:eth2"]
+    - endpoints: ["sw-sat:e3", "rdi:eth0"]
+    - endpoints: ["rdi:eth1", "sw-dmz:e0"]
+    - endpoints: ["sw-dmz:e1", "rde:ether2"]
+    - endpoints: ["www:eth0", "sw-dmz:e2"]
+    - endpoints: ["rde:ether3", "internet:eth1"]

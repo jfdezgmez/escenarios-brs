@@ -1,0 +1,82 @@
+# Web de la documentación de la UD4 (prácticas de autenticación).
+#   Levantarla:  docker compose up      (desde ud4/)  ->  http://localhost:8004
+# Las páginas son los mismos README.md del repositorio: no hay que mantener dos copias.
+#
+# MkDocs no admite que este fichero esté dentro de la carpeta que publica. Por eso el
+# contenedor (docker-compose.yml) monta ud4/ en /docs/ud4 y este fichero en /docs/mkdocs.yml.
+# Para construir la web sin Docker, haced lo mismo: un directorio con este mkdocs.yml y un
+# enlace "ud4" a esta carpeta.
+site_name: BRS · UD4 · Autenticación
+docs_dir: ud4
+site_dir: site
+use_directory_urls: true
+strict: false
+
+# Solo se publican los README y lo que enlazan. El código de las prácticas se queda
+# fuera de la web (se ve en el repositorio), salvo los ficheros que se enlazan.
+exclude_docs: |
+  /mkdocs.yml
+  /docker-compose.yml
+  site/
+  tests/
+  .gitignore
+  .dockerignore
+  **/data/
+  **/templates/
+  **/__pycache__/
+
+nav:
+  - Inicio: README.md
+  - Trabajar con Docker: docs/docker.md
+  - Prácticas:
+      - "1 · TOTP (RFC 6238)": practicas/p1-totp/README.md
+      - "2 · Biometría facial": practicas/p2-biometria/README.md
+
+theme:
+  name: material
+  language: es
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: deep orange
+      toggle: {icon: material/weather-night, name: Modo oscuro}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: deep orange
+      toggle: {icon: material/weather-sunny, name: Modo claro}
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+
+# Fórmulas ($...$ y $$...$$): las mismas que GitHub muestra en los README
+extra_javascript:
+  - docs/mathjax.js
+  - https://unpkg.com/mathjax@3.2.2/es5/tex-mml-chtml.js
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.details
+  - pymdownx.arithmatex:
+      generic: true
+  # Diagramas: los bloques ```mermaid se dibujan igual que en GitHub
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search:
+      lang: es

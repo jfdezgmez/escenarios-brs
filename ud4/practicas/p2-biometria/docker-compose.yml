@@ -3,7 +3,7 @@ services:
     build: .
     container_name: biometria_container
     ports:
-      - "5000:5000"
+      - "5001:5000"
     volumes:
       # Mantiene las plantillas biométricas registradas aunque el contenedor se reinicie
       - ./data:/app/data

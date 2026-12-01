@@ -1,0 +1,14 @@
+# Web de la documentación de la UD4.
+#   docker compose up        ->  http://localhost:8004
+# Se recarga sola al editar cualquier README.
+# MkDocs necesita su configuración fuera de la carpeta que publica: se monta aparte.
+# Las prácticas se levantan cada una con su propio docker-compose.yml (ver su README).
+services:
+  docs:
+    image: squidfunk/mkdocs-material:9.5.49
+    command: serve --dev-addr=0.0.0.0:8000
+    ports:
+      - "8004:8000"
+    volumes:
+      - ./:/docs/ud4:ro
+      - ./mkdocs.yml:/docs/mkdocs.yml:ro

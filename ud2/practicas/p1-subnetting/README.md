@@ -348,3 +348,25 @@ Para TechFlow seguirás el mismo método con el inventario de zonas de la planti
 | `RTNETLINK answers: File exists` | La dirección o la ruta ya estaba puesta | Comprueba con `ip addr` / `ip route`; bórrala con `del` si está mal |
 | Has puesto una IP mal | — | `ip addr del 10.10.10.x/yy dev eth0` y vuelve a añadirla |
 | Todo se ha perdido | Has destruido el laboratorio | Escribe la configuración en el `exec` del `.clab.yml` |
+
+## Configurar la práctica de una vez (último recurso)
+
+Si has perdido la configuración (por ejemplo, destruiste el laboratorio sin pasar las direcciones al `.clab.yml`) y necesitas volver rápido al punto en que estabas, el script [`configurar-todo.sh`](configurar-todo.sh) de esta carpeta aplica de una vez los comandos de los pasos 4 y 5.
+
+Úsalo solo si no hay otra forma: repite los comandos de este README sin explicarlos, y el porqué de cada dirección y cada ruta está en los pasos.
+
+```bash
+cd practicas/p1-subnetting
+./configurar-todo.sh        # pasos 4 y 5
+./configurar-todo.sh 4      # solo el paso 4: direcciones, sin rutas
+```
+
+| Paso | Qué hace el script |
+| --- | --- |
+| 1 a 3 | Nada: son cálculos |
+| 4 | Pone las direcciones de los hosts, de RL y de RDI. Antes borra las que tuviera cada interfaz, así que también corrige una IP mal puesta |
+| 5 | Pone las rutas de todos los equipos y lanza la batería de pings del paso 6 |
+
+- Lánzalo desde tu equipo (no dentro de un contenedor), con el laboratorio desplegado. Si en tu equipo `docker` necesita `sudo`, lánzalo con `sudo`.
+- Se puede repetir las veces que haga falta: el resultado es siempre el mismo.
+- Para no volver a necesitarlo, copia los comandos en el `exec` de cada nodo del `.clab.yml`, como se explica al final del paso 5.

@@ -563,3 +563,30 @@ Guarda los ficheros de reglas (`fw.sh`, `rdi.nft`, `rde.rsc`) en el repositorio 
 | Me he bloqueado a mí mismo en un nodo Linux | Política DROP sin la regla adecuada | `docker exec` no depende de la red: entra y ejecuta `iptables -P INPUT ACCEPT; iptables -F` |
 | Las reglas vuelven solas tras desplegar | Hay un `rules.v4` guardado en `persist/<nodo>/` | Bórralo si quieres empezar de cero |
 | No veo los mensajes de LOG | Los LOG de contenedores están desactivados en el núcleo | `sudo sysctl -w net.netfilter.nf_log_all_netns=1` en tu equipo |
+
+## Configurar la práctica de una vez (último recurso)
+
+Si has perdido las reglas (por ejemplo, destruiste el laboratorio sin guardarlas) y necesitas volver rápido al punto en que estabas, el script [`configurar-todo.sh`](configurar-todo.sh) de esta carpeta aplica de una vez las reglas de los pasos 1 a 5.
+
+Úsalo solo si no hay otra forma: repite los comandos de este README sin explicarlos, y el porqué de cada regla está en los pasos.
+
+```bash
+cd practicas/p2-firewall
+./configurar-todo.sh        # todos los pasos
+./configurar-todo.sh 2      # solo hasta el paso 2: RL y RDI
+```
+
+| Paso | Qué hace el script |
+| --- | --- |
+| 1 | Reglas de RL |
+| 2 | Reglas de RDI |
+| 3 | Reglas de host en adm1, dir1, sat1 y www, y la web entrante de www |
+| 4 | Listas de direcciones, NAT de destino y filtro de RDE |
+| 5 | Guarda las reglas de los nodos Linux en `persist/<nodo>/rules.v4` y lanza varias pruebas del paso 6 |
+
+- Lánzalo desde tu equipo (no dentro de un contenedor), con el laboratorio desplegado. Si en tu equipo `docker` necesita `sudo`, lánzalo con `sudo`.
+- Se puede repetir: cada equipo empieza borrando sus reglas (`iptables -F` en Linux; en RDE, todas salvo `GESTION Containerlab - no borrar`). Ten en cuenta que también se borra lo que hubieras añadido tú, como la regla de log.
+- No aplica las reglas opcionales: el SSH saliente de sat1 (paso 3) ni el de adm1 (paso 6).
+- Entra en los Mikrotik por SSH con `admin`/`admin` sin pedirte la contraseña. Necesita `ssh` y `scp` en tu equipo, de OpenSSH 8.4 o posterior (Ubuntu 22.04, Debian 11 o más recientes).
+- Si un Mikrotik aún está arrancando, el script lo espera hasta 3 minutos. Si no responde, comprueba su arranque con `docker logs -f rde`.
+- Tras el paso 5, al volver a desplegar, los nodos Linux cargan solos sus reglas. RDE no: guárdalas como se explica en el paso 5.

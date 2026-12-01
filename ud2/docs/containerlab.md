@@ -105,6 +105,7 @@ Para lanzar un solo comando sin entrar: `docker exec adm1 ping -c2 192.168.110.2
   - Práctica 4: los ficheros de strongSwan (carpeta `swanctl/`).
   - Práctica 5.2: las claves y la configuración de WireGuard (carpeta `wireguard/`).
   - Mikrotik: exportad vuestra configuración antes de destruir con `ssh admin@rde /export > rde-mio.rsc`.
+- Si aun así lo perdéis todo, cada práctica termina con el apartado **Configurar la práctica de una vez (último recurso)**: un script `configurar-todo.sh` que aplica de una vez los comandos de sus pasos, todos o hasta el paso que le indiquéis.
 
 ### Los Mikrotik en Containerlab
 

@@ -371,3 +371,15 @@ Recuerda que para TechFlow las redes saldrán de vuestro plan VLSM de la prácti
 | WebFig de un Mikrotik no responde | Arrancando, o un `drop` en `input` por encima de la regla GESTION | Espera; mueve la regla con `/ip firewall filter move` |
 | Al descomentar sat-flood falla el despliegue | Sangría incorrecta en el YAML | Los nodos van con 4 espacios y sus propiedades con 6 |
 | En la captura del troncal no aparece `vlan` | Estás capturando en un puerto de acceso | Los puertos e0 de planta y e0/e1/e2/e4 del troncal son los troncales |
+
+## Configurar la práctica de una vez (último recurso)
+
+En esta práctica no hay nada que volver a configurar con comandos, así que no tiene script `configurar-todo.sh`. Las VLANs de los switches, los dos Mikrotik y las direcciones de los hosts vienen en `p3-vlans.clab.yml` y en `configs/`, y se aplican solas en cada despliegue. Los pasos son pruebas y capturas.
+
+Lo único que cambias a mano son los ficheros de la práctica: la poda de VLANs del paso 2 y los nodos `sat-flood` y `sat3` del paso 3. Esos cambios se quedan en el `.clab.yml` aunque destruyas el laboratorio. Si lo has estropeado:
+
+```bash
+cd practicas/p3-vlans
+git diff p3-vlans.clab.yml        # qué has cambiado
+git checkout p3-vlans.clab.yml    # vuelve a dejarlo como estaba
+```

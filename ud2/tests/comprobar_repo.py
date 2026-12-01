@@ -10,6 +10,8 @@
   - La documentación no usa expresiones vetadas (lista VETADAS).
   - Cada práctica tiene su esquema.json, coherente con el .clab.yml (mismos nodos y cables),
     y su README lo incluye con <div class="esquema-red" data-esquema="esquema.json">.
+  - Cada README de práctica termina con el apartado "Configurar la práctica de una vez
+    (último recurso)", y su configurar-todo.sh, si lo tiene, es ejecutable.
 
 Uso:  python3 tests/comprobar_repo.py      (desde la carpeta ud2/)
 """
@@ -173,12 +175,34 @@ def comprobar_markdown(f):
             error(f, f"enlace roto: {destino}")
 
 
+APARTADO_FINAL = "## Configurar la práctica de una vez (último recurso)"
+
+
+def comprobar_configurar_todo(clab):
+    """Apartado final del README y, si existe, el script configurar-todo.sh ejecutable."""
+    carpeta = clab.parent
+    readme = carpeta / "README.md"
+    script = carpeta / "configurar-todo.sh"
+    if readme.exists():
+        texto = readme.read_text()
+        titulos = re.findall(r"^## .*", texto, re.M)
+        if APARTADO_FINAL not in titulos:
+            error(readme, f"falta el apartado '{APARTADO_FINAL}'")
+        elif titulos[-1] != APARTADO_FINAL:
+            error(readme, f"'{APARTADO_FINAL}' debe ser el último apartado")
+        if script.exists() and "configurar-todo.sh" not in texto:
+            error(readme, "no menciona su configurar-todo.sh")
+    if script.exists() and not script.stat().st_mode & 0o111:
+        error(script, "no es ejecutable (chmod +x y git add de nuevo)")
+
+
 def main():
     nombres, subredes = {}, {}
     topologias = sorted(RAIZ.glob("practicas/*/*.clab.yml"))
     for f in topologias:
         comprobar_topologia(f, nombres, subredes)
         comprobar_esquema(f)
+        comprobar_configurar_todo(f)
     docs = sorted(p for p in RAIZ.rglob("*.md") if "clab-" not in str(p))
     for f in docs:
         comprobar_markdown(f)

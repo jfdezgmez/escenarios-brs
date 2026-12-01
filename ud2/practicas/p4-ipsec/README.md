@@ -397,3 +397,29 @@ El primer paso siempre es el registro: `docker exec -it left lab-ipsec log` (y l
 | `unable to add SAD entry` | El núcleo del equipo no tiene los módulos de IPsec | En Debian/Ubuntu están; carga `sudo modprobe esp4` en tu equipo |
 | La SA está `INSTALLED` pero el ping de pc-left no pasa | Falta ruta en las pasarelas, o un firewall bloquea | `ip route` en left y right; revisa iptables |
 | Las dos conexiones (host a host y sitio a sitio) se pisan | Ambas usan las mismas IPs de extremo | Deja solo una activa (`.conf.off` para la otra) |
+
+## Configurar la práctica de una vez (último recurso)
+
+Si has perdido o estropeado la configuración de strongSwan y necesitas volver rápido al punto en que estabas, el script [`configurar-todo.sh`](configurar-todo.sh) de esta carpeta escribe los ficheros y levanta las conexiones de los pasos 1 a 5.
+
+Úsalo solo si no hay otra forma: escribe los ficheros de este README sin explicarlos, y el significado de cada línea está en los pasos.
+
+```bash
+cd practicas/p4-ipsec
+./configurar-todo.sh        # todos los pasos: termina con el sitio a sitio
+./configurar-todo.sh 2      # solo hasta el paso 2: host a host en modo transporte
+./configurar-todo.sh 4      # solo hasta el paso 4: host a host en modo túnel
+```
+
+| Paso | Qué hace el script |
+| --- | --- |
+| 1 | Escribe `host2host.conf` en `swanctl/left` y `swanctl/right`, en modo transporte. Si había un `site2site.conf`, lo desactiva |
+| 2 | Arranca strongSwan en left y right y lanza un ping para que se negocie la SA |
+| 3 | Nada: es una captura |
+| 4 | Cambia `host2host.conf` a modo túnel y fuerza una SA nueva |
+| 5 | Desactiva `host2host.conf` (pasa a `.conf.off`), escribe `site2site.conf` en los dos extremos, reinicia strongSwan y comprueba la web de pc-right |
+
+- Lánzalo desde tu equipo (no dentro de un contenedor), con el laboratorio desplegado y **sin `sudo`**: así los ficheros de `swanctl/` siguen siendo tuyos y puedes editarlos en VS Code.
+- Si ya tenías un fichero con otro contenido, el script guarda tu versión como `.copia` antes de sustituirlo. strongSwan solo carga los `*.conf`, así que la copia no le afecta.
+- Se puede repetir las veces que haga falta.
+- Los ficheros quedan en `swanctl/` y no se pierden al destruir. Tras volver a desplegar, basta con `lab-ipsec start` en left y en right.

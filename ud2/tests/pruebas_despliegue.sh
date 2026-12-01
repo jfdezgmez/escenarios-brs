@@ -1,10 +1,12 @@
 #!/bin/bash
 # Pruebas de despliegue real (las ejecuta GitHub Actions; también se pueden lanzar a mano).
 #
-#   1. p1-subnetting: el escenario se despliega y todos los nodos arrancan.
+#   1. p1-subnetting: el escenario se despliega y todos los nodos arrancan; su
+#      configurar-todo.sh deja funcionando la batería de pings del paso 6.
 #   2. p4-ipsec: IPsec host a host (transporte) y sitio a sitio (túnel) con las
 #      configuraciones tal como aparecen en el README de la práctica, comprobando
-#      que el tráfico viaja como ESP.
+#      que el tráfico viaja como ESP. Después, su configurar-todo.sh: escribe los
+#      mismos ficheros que el README y deja el sitio a sitio funcionando.
 #   3. Esqueleto de docs/disena-tu-escenario.md: switch con VLANs, router-on-a-stick,
 #      DMZ, NAT y salida a Internet.
 #
@@ -57,6 +59,15 @@ desplegar() {
 }
 destruir()  { (cd "$1" && $CLAB destroy -t "$2" --cleanup >/dev/null 2>&1); }
 
+# configurar_todo CARPETA "descripción"   ejecuta el configurar-todo.sh de una práctica
+configurar_todo() {
+    if (cd "$1" && ./configurar-todo.sh >"$TMP/configurar.log" 2>&1); then
+        ok "configurar-todo.sh: $2"
+    else
+        falla "configurar-todo.sh: $2"; tail -20 "$TMP/configurar.log"
+    fi
+}
+
 todos_en_marcha() {
     local topo=$1 n
     for n in $(python3 -c "import yaml,sys; print(' '.join(yaml.safe_load(open(sys.argv[1]))['topology']['nodes']))" "$topo"); do
@@ -70,6 +81,13 @@ cp -r "$RAIZ/practicas/p1-subnetting" "$TMP/p1"
 if desplegar "$TMP/p1" p1-subnetting.clab.yml; then
     check "todos los nodos en marcha" todos_en_marcha "$TMP/p1/p1-subnetting.clab.yml"
     check "sw-troncal tiene br0 con sus puertos" docker exec sw-troncal sh -c "bridge link | grep -c master | grep -qx 5"
+    configurar_todo "$TMP/p1" "primera ejecución"
+    configurar_todo "$TMP/p1" "segunda ejecución (se puede repetir)"
+    for src in adm1 sat1 dir1 dmz1; do
+        for dst in 10.10.10.100 10.10.10.148 10.10.10.165 10.10.10.202; do
+            check "configurado: $src llega a $dst" ping_ok "$src" "$dst"
+        done
+    done
 fi
 destruir "$TMP/p1" p1-subnetting.clab.yml
 
@@ -115,6 +133,19 @@ if desplegar "$TMP/p4" p4-ipsec.clab.yml; then
     check "sitio a sitio: web de pc-right" docker exec pc-left curl -sf -m5 http://10.2.0.10
     check "sitio a sitio: SA en modo túnel" sh -c "docker exec left swanctl --list-sas | grep -q 'INSTALLED, TUNNEL'"
     check "sitio a sitio: viaja como ESP por el enlace Internet" esp_visto left eth0 pc-left 10.2.0.10
+
+    # configurar-todo.sh desde cero: los ficheros del README quedan en $TMP/readme para comparar
+    for n in left right; do docker exec "$n" lab-ipsec stop >/dev/null 2>&1; done
+    mkdir -p "$TMP/readme" && cp "$TMP"/p4/swanctl/left/*.conf.off "$TMP/readme/"
+    rm -f "$TMP"/p4/swanctl/*/*.conf*
+    configurar_todo "$TMP/p4" "primera ejecución"
+    configurar_todo "$TMP/p4" "segunda ejecución (se puede repetir)"
+    check "configurado: site2site.conf de left igual que en el README" \
+        cmp "$TMP/p4/swanctl/left/site2site.conf" "$TMP/readme/site2site.conf.off"
+    check "configurado: host2host de left igual que en el README (salvo el modo)" \
+        sh -c "sed 's/mode = tunnel/mode = transport/' '$TMP/p4/swanctl/left/host2host.conf.off' | cmp - '$TMP/readme/host2host.conf.off'"
+    check "configurado: pc-left abre la web de pc-right" docker exec pc-left curl -sf -m5 http://10.2.0.10
+    check "configurado: viaja como ESP por el enlace Internet" esp_visto left eth0 pc-left 10.2.0.10
 fi
 destruir "$TMP/p4" p4-ipsec.clab.yml
 

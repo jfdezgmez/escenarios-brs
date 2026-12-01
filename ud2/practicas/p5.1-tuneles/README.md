@@ -294,3 +294,28 @@ Para ver qué pasa en la conexión: `/log print where topics~"l2tp|ppp"` en los 
 | adm1 llega a dir1 pero no a Internet | El cliente no tiene ruta por defecto por el túnel | `add-default-route=yes`; comprueba el NAT de RD-204 |
 | Con IPsec no conecta | Clave `ipsec-secret` distinta en cada extremo | Escríbela igual en los dos |
 | `ip netns exec ra203` falla | Laboratorio no desplegado o nombre distinto | `sudo containerlab inspect -a`; usa el nombre de la columna *Name* |
+
+## Configurar la práctica de una vez (último recurso)
+
+Si has perdido la configuración de los Mikrotik (por ejemplo, destruiste el laboratorio sin exportarla) y necesitas volver rápido al punto en que estabas, el script [`configurar-todo.sh`](configurar-todo.sh) de esta carpeta aplica de una vez los comandos de los pasos 1 a 4 en RD-204 y RA-203.
+
+Úsalo solo si no hay otra forma: repite los comandos de este README sin explicarlos, y el porqué de cada opción está en los pasos.
+
+```bash
+cd practicas/p5.1-tuneles
+./configurar-todo.sh        # todos los pasos: termina con L2TP/IPsec
+./configurar-todo.sh 3      # solo hasta el paso 3: túnel sin cifrar, con la ruta de vuelta
+```
+
+| Paso | Qué hace el script |
+| --- | --- |
+| 1 | Pool, perfil, secret y servidor L2TP en RD-204 |
+| 2 | Cliente `l2tp-vpn` en RA-203 |
+| 3 | DNS en RA-203 y ruta de vuelta en el secret (opción B). Reinicia el túnel y comprueba que adm1 llega a dir1 |
+| 4 | L2TP/IPsec en los dos routers y solo MS-CHAPv2 en el servidor. La contraseña del secret no la cambia: elígela tú |
+
+- Lánzalo desde tu equipo (no dentro de un contenedor), con el laboratorio desplegado.
+- Se puede repetir: antes de crear el pool, el perfil, el secret o el cliente, borra el que hubiera con el mismo nombre.
+- Entra en los Mikrotik por SSH con `admin`/`admin` sin pedirte la contraseña. Necesita `ssh` y `scp` en tu equipo, de OpenSSH 8.4 o posterior (Ubuntu 22.04, Debian 11 o más recientes).
+- Si un Mikrotik aún está arrancando, el script lo espera hasta 3 minutos. Si no responde, comprueba su arranque con `docker logs -f rd204`.
+- El disco de los Mikrotik se borra al destruir. Para no volver a necesitar el script, exporta tu configuración: `ssh admin@rd204 /export > rd204-mio.rsc` (y lo mismo con ra203).

@@ -307,3 +307,28 @@ Añade otro equipo en `sw-casa` al `.clab.yml` (por ejemplo `adm2`, 192.168.110.
 | `RTNETLINK answers: Operation not supported` al crear la interfaz | El núcleo de tu equipo no tiene WireGuard | Viene en el núcleo desde Linux 5.6; actualiza el sistema |
 | Tras `wg-quick up` se pierde la conexión con la red de casa | Error en las reglas de enrutamiento al hacerlo a mano | `wg-quick down`, o borra la interfaz y las reglas `ip rule` |
 | Las claves han desaparecido | Se generaron fuera de `/etc/wireguard` | Guárdalas en `/etc/wireguard`, que es la carpeta persistente |
+
+## Configurar la práctica de una vez (último recurso)
+
+Si has perdido la configuración (por ejemplo, destruiste el laboratorio sin exportar la de RD-204) y necesitas volver rápido al punto en que estabas, el script [`configurar-todo.sh`](configurar-todo.sh) de esta carpeta aplica de una vez los pasos 1 a 4 en RD-204 y adm1.
+
+Úsalo solo si no hay otra forma: repite los comandos de este README sin explicarlos, y el porqué de cada uno está en los pasos.
+
+```bash
+cd practicas/p5.2-wireguard
+./configurar-todo.sh        # todos los pasos: termina con adm1 conectado a la VPN
+./configurar-todo.sh 3      # solo hasta el paso 3: servidor listo, cliente sin conectar
+```
+
+| Paso | Qué hace el script |
+| --- | --- |
+| 1 | Interfaz `wg-empresa` y su dirección en RD-204. Si la interfaz ya existía, la conserva, y con ella la clave del servidor |
+| 2 | Claves de adm1 (solo si no las tenía en `wireguard/adm1`) y alta de su peer en RD-204 |
+| 3 | Regla de entrada para WireGuard y NAT en RD-204 |
+| 4 | Escribe `wireguardclient.conf` con las dos claves, levanta el túnel con `wg-quick` (apartado 4.1) y lanza algunas pruebas del paso 5 |
+
+- Lánzalo desde tu equipo (no dentro de un contenedor), con el laboratorio desplegado.
+- Se puede repetir las veces que haga falta. Si ya tenías un `wireguardclient.conf`, lo guarda antes como `wireguardclient.conf.copia`.
+- Entra en los Mikrotik por SSH con `admin`/`admin` sin pedirte la contraseña. Necesita `ssh` y `scp` en tu equipo, de OpenSSH 8.4 o posterior (Ubuntu 22.04, Debian 11 o más recientes).
+- Si un Mikrotik aún está arrancando, el script lo espera hasta 3 minutos. Si no responde, comprueba su arranque con `docker logs -f rd204`.
+- Las claves y `wireguardclient.conf` quedan en `wireguard/adm1`. El disco de RD-204 se borra al destruir: exporta su configuración con `ssh admin@rd204 /export > rd204-mio.rsc`.

@@ -1,7 +1,8 @@
 # Práctica 3 · VLANs (802.1Q, puertos access/trunk, router-on-a-stick y DMZ)
 #
 #   Desplegar:   sudo containerlab deploy -t p3-vlans.clab.yml
-#   WebFig:      MT-LAN http://172.20.23.100   MT-WAN http://172.20.23.200   (admin / admin)
+#   WebFig:      MT-LAN http://localhost:8100   MT-WAN http://localhost:8200   (admin / admin)
+#   SSH:         MT-LAN ssh -p 2100 admin@localhost   MT-WAN ssh -p 2200 admin@localhost
 #   Destruir:    sudo containerlab destroy -t p3-vlans.clab.yml --cleanup
 #
 # Los switches son bridges Linux con VLANs. Dentro de cada switch:
@@ -77,11 +78,17 @@ topology:
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.23.100
+      ports:         # WebFig y SSH en tu equipo (funciona también con Docker rootless)
+        - 127.0.0.1:8100:80
+        - 127.0.0.1:2100:22
       startup-config: configs/mt-lan.rsc
     mt-wan:         # ether2 = DMZ   ether3 = enlace con MT-LAN   ether4 = Internet
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.23.200
+      ports:         # WebFig y SSH en tu equipo (funciona también con Docker rootless)
+        - 127.0.0.1:8200:80
+        - 127.0.0.1:2200:22
       startup-config: configs/mt-wan.rsc
 
     internet:

@@ -4,7 +4,8 @@
 #   adm1 ── sw-casa ── gateway (.100) ───────── internet (.1) ───────── RD-204 (.204) ── sw-empresa ── dir1
 #
 #   Desplegar:  sudo containerlab deploy -t p5.2-wireguard.clab.yml
-#   WebFig:     RD-204 http://172.20.26.204   (admin / admin)
+#   WebFig:     RD-204 http://localhost:8204   (admin / admin)
+#   SSH:        RD-204 ssh -p 2204 admin@localhost
 #   Destruir:   sudo containerlab destroy -t p5.2-wireguard.clab.yml --cleanup
 #
 # La carpeta ./wireguard/adm1 se monta en /etc/wireguard de adm1: las claves y el
@@ -47,6 +48,9 @@ topology:
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.26.204
+      ports:         # WebFig y SSH en tu equipo (funciona también con Docker rootless)
+        - 127.0.0.1:8204:80
+        - 127.0.0.1:2204:22
       startup-config: configs/rd204.rsc
 
     internet:

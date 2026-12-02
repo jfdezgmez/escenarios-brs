@@ -1,7 +1,8 @@
 # Práctica 2 · Firewall (iptables en Linux + firewall de RouterOS en Mikrotik)
 #
 #   Desplegar:  sudo containerlab deploy -t p2-firewall.clab.yml
-#   WebFig RDE: http://172.20.22.203   (admin / admin)
+#   WebFig RDE: http://localhost:8203   (admin / admin)
+#   SSH RDE:    ssh -p 2203 admin@localhost
 #   Destruir:   sudo containerlab destroy -t p2-firewall.clab.yml --cleanup
 #
 # Las reglas iptables que guardéis con  iptables-save > /etc/iptables/rules.v4
@@ -97,6 +98,9 @@ topology:
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.22.203
+      ports:         # WebFig y SSH en tu equipo (funciona también con Docker rootless)
+        - 127.0.0.1:8203:80
+        - 127.0.0.1:2203:22
       startup-config: configs/rde.rsc
 
     # ---------- "Internet" (operador + salida real a Internet por NAT) ----------

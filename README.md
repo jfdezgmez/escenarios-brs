@@ -26,6 +26,7 @@ Todo lo demás se lanza desde la carpeta de cada unidad o práctica:
 | --- | --- | --- |
 | Ver la documentación de la UD2 | `ud2/` | `docker compose up` → http://localhost:8000 |
 | Ver la documentación de la UD4 | `ud4/` | `docker compose up` → http://localhost:8004 |
+| Preparar Containerlab con Docker rootless (equipos del instituto; una vez) | `ud2/` | `./preparar-equipo.sh` y cerrar sesión |
 | Desplegar una práctica de la UD2 | `ud2/practicas/p1-subnetting/` | `sudo containerlab deploy -t p1-subnetting.clab.yml` |
 | Levantar una práctica de la UD4 | `ud4/practicas/p1-totp/` | `docker compose up -d --build` → http://localhost:5000 |
 

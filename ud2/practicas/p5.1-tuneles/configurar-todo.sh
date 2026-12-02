@@ -26,9 +26,10 @@ for n in ra203 rd204 adm1 dir1; do
 done
 
 # --- Acceso a los Mikrotik por SSH (admin/admin) sin que pregunte nada --------------------
+# Se entra por el puerto SSH que cada Mikrotik publica en 127.0.0.1 (ports: del .clab.yml).
 # La contraseña la entrega SSH_ASKPASS. No se guarda la clave del equipo: cambia en cada despliegue.
-RA203=172.20.25.203
-RD204=172.20.25.204
+RA203=2203      # puertos SSH de los Mikrotik en tu equipo (ports: del .clab.yml)
+RD204=2204
 ASKPASS=$(mktemp)
 trap 'rm -f "$ASKPASS"' EXIT
 printf '#!/bin/sh\necho admin\n' >"$ASKPASS"
@@ -37,10 +38,10 @@ export SSH_ASKPASS=$ASKPASS SSH_ASKPASS_REQUIRE=force
 SSH_OPCIONES=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
               -o ConnectTimeout=5 -o "PreferredAuthentications=password,keyboard-interactive")
 
-# ros IP 'comando'    ejecuta un comando de RouterOS
-ros() { ssh "${SSH_OPCIONES[@]}" "admin@$1" "$2" </dev/null; }
+# ros PUERTO 'comando'    ejecuta un comando de RouterOS
+ros() { ssh -p "$1" "${SSH_OPCIONES[@]}" admin@127.0.0.1 "$2" </dev/null; }
 
-# ros_esperar IP NOMBRE    espera a que el Mikrotik acepte SSH (tarda 1-2 minutos en arrancar)
+# ros_esperar PUERTO NOMBRE    espera a que el Mikrotik acepte SSH (tarda 1-2 minutos en arrancar)
 ros_esperar() {
     local i
     for i in $(seq 1 36); do
@@ -48,16 +49,16 @@ ros_esperar() {
         [ "$i" = 1 ] && echo "  esperando a que $2 acepte SSH..."
         sleep 5
     done
-    echo "ERROR: $2 ($1) no responde por SSH. ¿Ha terminado de arrancar? (docker logs -f $2)" >&2
+    echo "ERROR: $2 (SSH en 127.0.0.1:$1) no responde. ¿Ha terminado de arrancar? (docker logs -f $2)" >&2
     exit 1
 }
 
-# ros_aplicar IP NOMBRE <<'EOF' ... EOF    sube los comandos como fichero .rsc y los importa
+# ros_aplicar PUERTO NOMBRE <<'EOF' ... EOF    sube los comandos como fichero .rsc y los importa
 ros_aplicar() {
     local f salida
     f=$(mktemp)
     cat >"$f"
-    scp -q "${SSH_OPCIONES[@]}" "$f" "admin@$1:configurar-todo.rsc"
+    scp -q -P "$1" "${SSH_OPCIONES[@]}" "$f" admin@127.0.0.1:configurar-todo.rsc
     rm -f "$f"
     salida=$(ros "$1" '/import file-name=configurar-todo.rsc' 2>&1 || true)
     ros "$1" '/file remove configurar-todo.rsc' >/dev/null 2>&1 || true
@@ -146,4 +147,4 @@ fi
 
 echo
 echo "Hecho. El disco de los Mikrotik se borra al destruir: exporta la configuración con"
-echo "  ssh admin@rd204 /export > rd204-mio.rsc   (y lo mismo con ra203)"
+echo "  ssh -p 2204 admin@localhost /export > rd204-mio.rsc   (RA-203: -p 2203 y ra203-mio.rsc)"

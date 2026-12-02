@@ -29,8 +29,9 @@ done
 en() { docker exec -i "$1" bash -e; }
 
 # --- Acceso al Mikrotik por SSH (admin/admin) sin que pregunte nada ---------------------
+# Se entra por el puerto SSH que cada Mikrotik publica en 127.0.0.1 (ports: del .clab.yml).
 # La contraseña la entrega SSH_ASKPASS. No se guarda la clave del equipo: cambia en cada despliegue.
-RDE=172.20.22.203
+RDE=2203        # puerto SSH de RDE en tu equipo (ports: del .clab.yml)
 ASKPASS=$(mktemp)
 trap 'rm -f "$ASKPASS"' EXIT
 printf '#!/bin/sh\necho admin\n' >"$ASKPASS"
@@ -39,10 +40,10 @@ export SSH_ASKPASS=$ASKPASS SSH_ASKPASS_REQUIRE=force
 SSH_OPCIONES=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
               -o ConnectTimeout=5 -o "PreferredAuthentications=password,keyboard-interactive")
 
-# ros IP 'comando'    ejecuta un comando de RouterOS
-ros() { ssh "${SSH_OPCIONES[@]}" "admin@$1" "$2" </dev/null; }
+# ros PUERTO 'comando'    ejecuta un comando de RouterOS
+ros() { ssh -p "$1" "${SSH_OPCIONES[@]}" admin@127.0.0.1 "$2" </dev/null; }
 
-# ros_esperar IP NOMBRE    espera a que el Mikrotik acepte SSH (tarda 1-2 minutos en arrancar)
+# ros_esperar PUERTO NOMBRE    espera a que el Mikrotik acepte SSH (tarda 1-2 minutos en arrancar)
 ros_esperar() {
     local i
     for i in $(seq 1 36); do
@@ -50,16 +51,16 @@ ros_esperar() {
         [ "$i" = 1 ] && echo "  esperando a que $2 acepte SSH..."
         sleep 5
     done
-    echo "ERROR: $2 ($1) no responde por SSH. ¿Ha terminado de arrancar? (docker logs -f $2)" >&2
+    echo "ERROR: $2 (SSH en 127.0.0.1:$1) no responde. ¿Ha terminado de arrancar? (docker logs -f $2)" >&2
     exit 1
 }
 
-# ros_aplicar IP NOMBRE <<'EOF' ... EOF    sube los comandos como fichero .rsc y los importa
+# ros_aplicar PUERTO NOMBRE <<'EOF' ... EOF    sube los comandos como fichero .rsc y los importa
 ros_aplicar() {
     local f salida
     f=$(mktemp)
     cat >"$f"
-    scp -q "${SSH_OPCIONES[@]}" "$f" "admin@$1:configurar-todo.rsc"
+    scp -q -P "$1" "${SSH_OPCIONES[@]}" "$f" admin@127.0.0.1:configurar-todo.rsc
     rm -f "$f"
     salida=$(ros "$1" '/import file-name=configurar-todo.rsc' 2>&1 || true)
     ros "$1" '/file remove configurar-todo.rsc' >/dev/null 2>&1 || true
@@ -190,7 +191,7 @@ if hasta 5; then
         echo "  $n: reglas guardadas en persist/$n/rules.v4"
     done
     echo "  rde: su disco se borra al destruir. Exporta tu configuración con"
-    echo "       ssh admin@rde /ip firewall export   (ver paso 5 del README)"
+    echo "       ssh -p 2203 admin@localhost /ip firewall export   (ver paso 5 del README)"
 
     echo
     echo "== Comprobación (algunas pruebas del paso 6) =="

@@ -23,6 +23,25 @@ containerlab version   # comprobación
 
 El script instala Docker (si no está) y Containerlab, y añade vuestro usuario al grupo `docker`.
 
+#### Docker rootless (equipos del instituto)
+
+En los equipos del instituto Docker funciona en modo *rootless*: cada usuario tiene su propio Docker, sin privilegios de root, y su socket no está en `/var/run/docker.sock` sino en `/run/user/<uid>/docker.sock` (`id -u` muestra vuestro uid). El comando `docker` lo encuentra solo, pero Containerlab no, y falla con `Cannot connect to the Docker daemon at unix:///var/run/docker.sock`. Hay que indicárselo con la variable `DOCKER_HOST`.
+
+Una sola vez por usuario, con el repositorio ya clonado (apartado 2.2):
+
+```bash
+cd escenarios-brs/ud2
+./preparar-equipo.sh
+```
+
+El script calcula la ruta con vuestro uid y la deja configurada en `~/.profile` (para las terminales y para VS Code). Al terminar, **cerrad la sesión y volved a entrar**. En un equipo con Docker normal no cambia nada: se puede ejecutar igualmente.
+
+Diferencias que vais a notar en esos equipos:
+
+- **Sin `sudo`.** Los comandos de este documento y de las prácticas aparecen como `sudo containerlab ...`. En el instituto no tenéis `sudo` ni os hace falta: escribid `containerlab ...` (Containerlab funciona sin `sudo` para los usuarios del grupo `clab_admins`). Además, `sudo` borra `DOCKER_HOST` y vuelve el error del socket; si en vuestro equipo necesitáis `sudo`, usad `sudo -E`, que la conserva.
+- **El `ping` a Internet no vuelve** desde el laboratorio, aunque la navegación sí funcione: Docker rootless saca el tráfico con un mecanismo que no admite ICMP salvo que el administrador del equipo lo permita (`sysctl net.ipv4.ping_group_range`). Para comprobar la salida a Internet usad `curl -sI http://example.com`.
+- **Capturas en un Mikrotik**: sin `sudo` no se puede usar `ip netns exec`; ved el apartado 4.
+
 ### 2.2 El repositorio
 
 ```bash
@@ -84,14 +103,18 @@ sudo containerlab destroy -t p2-firewall.clab.yml --cleanup  # parar y borrar
 
 `sudo containerlab inspect -a` muestra todo lo que haya desplegado, sea del laboratorio que sea. `sudo containerlab destroy -a --cleanup` lo destruye todo.
 
+En los equipos del instituto, los mismos comandos **sin `sudo`** (ver [Docker rootless](#docker-rootless-equipos-del-instituto)).
+
 ### Entrar en los equipos
 
 | Equipo | Cómo | Credenciales |
 | --- | --- | --- |
 | Linux (hosts, routers, switches) | `docker exec -it adm1 bash` | Ya entra como root |
-| Mikrotik, CLI | `ssh admin@rde` | admin / admin |
-| Mikrotik, WebFig | `http://<IP de gestión>` (indicada al principio de cada `.clab.yml` y en el README de la práctica) | admin / admin |
-| Mikrotik, consola serie (si SSH aún no responde) | `telnet rde 5000` | admin / admin |
+| Mikrotik, CLI | `ssh -p <puerto SSH> admin@localhost` (por ejemplo, `ssh -p 2203 admin@localhost` para RDE) | admin / admin |
+| Mikrotik, WebFig | `http://localhost:<puerto WebFig>` (por ejemplo, `http://localhost:8203`) | admin / admin |
+| Mikrotik, consola serie (si SSH aún no responde) | `docker exec -it rde telnet 127.0.0.1 5000` | admin / admin |
+
+Los puertos de cada Mikrotik están al principio de su `.clab.yml` y en el README de la práctica. Siguen una regla: WebFig en el 8000 y SSH en el 2000 más el último número de la IP de gestión (RDE, `172.20.22.203`: 8203 y 2203).
 
 Para lanzar un solo comando sin entrar: `docker exec adm1 ping -c2 192.168.110.201`.
 
@@ -104,17 +127,19 @@ Para lanzar un solo comando sin entrar: `docker exec adm1 ping -c2 192.168.110.2
   - Práctica 2: las reglas guardadas con `iptables-save > /etc/iptables/rules.v4` (carpeta `persist/`).
   - Práctica 4: los ficheros de strongSwan (carpeta `swanctl/`).
   - Práctica 5.2: las claves y la configuración de WireGuard (carpeta `wireguard/`).
-  - Mikrotik: exportad vuestra configuración antes de destruir con `ssh admin@rde /export > rde-mio.rsc`.
+  - Mikrotik: exportad vuestra configuración antes de destruir con `ssh -p 2203 admin@localhost /export > rde-mio.rsc` (con el puerto SSH de cada uno).
 - Si aun así lo perdéis todo, cada práctica termina con el apartado **Configurar la práctica de una vez (último recurso)**: un script `configurar-todo.sh` que aplica de una vez los comandos de sus pasos, todos o hasta el paso que le indiquéis.
 
 ### Los Mikrotik en Containerlab
 
 | | GNS3 | Containerlab |
 | --- | --- | --- |
-| Acceso web | Nodo "Config" + `http://192.168.122.x` | `http://<IP de gestión>` |
+| Acceso web | Nodo "Config" + `http://192.168.122.x` | `http://localhost:<puerto>` |
 | Usuario | admin / abc123. | **admin / admin** |
 | Interfaz de gestión | Variable según escenario | **ether1**, reservada: no la uséis en la práctica |
 | Interfaces de datos | ether1, ether3, ether5... | Empiezan en **ether2** (cada README indica el reparto) |
+
+Cada Mikrotik tiene una IP en la red de gestión de Containerlab (ether1), pero no se entra por ella: con Docker rootless esa red no es accesible desde vuestro equipo. Por eso cada `.clab.yml` publica el WebFig (puerto 80) y el SSH (puerto 22) de cada Mikrotik en `127.0.0.1` de vuestro equipo, con `ports:` (ver el apartado 5). Solo se publican en `127.0.0.1`: nadie más en la red del aula llega a ellos.
 
 Cada Mikrotik arranca con su configuración inicial (`configs/*.rsc`): las IPs, rutas y NAT del escenario. Incluye una regla con el comentario `GESTION Containerlab - no borrar` que acepta el tráfico de gestión por ether1. Mantenedla la **primera** de la cadena `input`: si añadís un `drop` por encima, perderéis WebFig y SSH.
 
@@ -126,6 +151,7 @@ Cada Mikrotik arranca con su configuración inicial (`configs/*.rsc`): las IPs, 
 | Terminal, en un equipo Linux | `docker exec rl tcpdump -nni eth2` |
 | Terminal, abriendo Wireshark | `docker exec rl tcpdump -U -nni eth2 -w - \| wireshark -k -i -` |
 | En un Mikrotik | `sudo ip netns exec ra203 tcpdump -nni eth2` (la `ethN` del contenedor es la `ether(N+1)` de RouterOS), o capturad en el equipo Linux del otro extremo del cable |
+| En un Mikrotik, sin `sudo` | `docker run --rm -it --network container:ra203 --entrypoint tcpdump ghcr.io/jfdezgmez/bastionado-debian:latest -nni eth2`: un contenedor que comparte la red del Mikrotik. Se para con Ctrl+C y se borra solo |
 | Todo lo que pasa por un switch | `docker exec sw-adm tcpdump -nni br0` |
 
 Si queréis guardar la captura para la memoria: `docker exec rl tcpdump -nni eth2 -w /tmp/c.pcap` y después `docker cp rl:/tmp/c.pcap .`.
@@ -160,6 +186,9 @@ topology:
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.22.203
+      ports:                                            # WebFig y SSH en vuestro equipo
+        - 127.0.0.1:8203:80                             #   http://localhost:8203
+        - 127.0.0.1:2203:22                             #   ssh -p 2203 admin@localhost
       startup-config: configs/rde.rsc
 
   links:                                                # los cables
@@ -213,11 +242,14 @@ Dentro de un switch: `bridge link show` (puertos), `bridge vlan show` (VLANs de 
 | Síntoma | Causa y solución |
 | --- | --- |
 | `permission denied ... docker.sock` | Vuestro usuario no está en el grupo `docker`: `newgrp docker` o cerrad sesión |
+| `Cannot connect to the Docker daemon at unix:///var/run/docker.sock` | Docker rootless y Containerlab sin `DOCKER_HOST`: `./preparar-equipo.sh` y cerrad sesión ([Docker rootless](#docker-rootless-equipos-del-instituto)). Si ya lo habéis hecho, no uséis `sudo` |
+| `User '...' has insufficient permissions` | No estáis en el grupo `clab_admins`, o os han añadido después de iniciar sesión: cerrad sesión y volved a entrar |
+| `ping 8.8.8.8` no vuelve desde el laboratorio, pero `curl` sí funciona | Docker rootless sin ICMP hacia Internet: comprobad la salida con `curl -sI http://example.com` |
 | `Cpu virtualization support is required` / no existe `/dev/kvm` | Activad la virtualización en la BIOS, o la virtualización anidada en la VM |
 | `container name "adm1" is already in use` | Hay otro laboratorio desplegado: `sudo containerlab destroy -a --cleanup` |
 | `pull access denied for bastionado/routeros` | Falta construir la imagen de Mikrotik: `build-routeros.sh` (apartado 2.4) |
 | Error al descargar `ghcr.io/jfdezgmez/bastionado-debian` | Sin Internet o detrás de un proxy: construidla en local con `./images/build.sh` |
-| El WebFig no abre | El Mikrotik aún arranca (`docker logs -f rde`), o habéis puesto un `drop` en `input` por encima de la regla de gestión |
+| El WebFig no abre | El Mikrotik aún arranca (`docker logs -f rde`), habéis puesto un `drop` en `input` por encima de la regla de gestión, o usáis la IP de gestión en vez de `http://localhost:<puerto>` |
 | `lab-switch ... Operation not supported` | El núcleo no admite VLANs en bridges (raro en Debian/Ubuntu; ocurre en algunos núcleos a medida y en WSL antiguos: `wsl --update`) |
 | Un `ping` no vuelve | Revisad la ruta de **ida y de vuelta**: el destino también tiene que saber volver |
 | `ping` intermitente entre redes | Un router está enviando ICMP redirects: añadid `lab-router` a su `exec` |

@@ -42,6 +42,7 @@ newgrp docker
 # 2. El repositorio
 git clone https://github.com/jfdezgmez/escenarios-brs.git
 cd escenarios-brs/ud2
+./preparar-equipo.sh     # solo con Docker rootless (equipos del instituto); después, cerrad sesión
 
 # 3. Imagen de Mikrotik (una vez; solo prácticas 2, 3, 5.1 y 5.2). Ver docs/containerlab.md
 ./images/routeros/build-routeros.sh ~/Descargas/chr-7.XX.vmdk.zip
@@ -52,6 +53,8 @@ sudo containerlab deploy  -t p1-subnetting.clab.yml
 sudo containerlab destroy -t p1-subnetting.clab.yml --cleanup
 ```
 
+En los equipos del instituto, `containerlab` **sin `sudo`**: ver [Docker rootless](docs/containerlab.md#docker-rootless-equipos-del-instituto).
+
 Recomendado: Visual Studio Code con la extensión **Containerlab** (`srl-labs.vscode-containerlab`).
 
 ## Estructura
@@ -61,6 +64,7 @@ ud2/
 ├── README.md                    este fichero
 ├── mkdocs.yml                   web de la documentación (MkDocs)
 ├── docker-compose.yml           la levanta: docker compose up -> http://localhost:8000
+├── preparar-equipo.sh           prepara la sesión para Docker rootless (equipos del instituto)
 ├── docs/
 │   ├── containerlab.md          uso de Containerlab
 │   ├── disena-tu-escenario.md   simulación propia para el proyecto

@@ -72,10 +72,10 @@ El enlace 192.168.120.0/24 entre los dos routers representa Internet: el camino 
 | --- | --- |
 | RA-203: ether1 LAN, ether2 config, ether5 túnel | **ether2** LAN, **ether3** túnel, ether1 gestión |
 | RD-204: ether1 LAN, ether2 config, ether3 NAT (DHCP), ether5 túnel | **ether2** LAN, **ether3** Internet (IP fija .204), **ether4** túnel, ether1 gestión |
-| WebFig en 192.168.122.203 / .204, admin/abc123. | **http://172.20.25.203** y **http://172.20.25.204**, **admin/admin** |
+| WebFig en 192.168.122.203 / .204, admin/abc123. | **http://localhost:8203** y **http://localhost:8204**, **admin/admin** |
 | adm2 era un VPCS | Contenedor Linux |
 
-Para la CLI: `ssh admin@ra203` y `ssh admin@rd204` desde tu equipo (contraseña `admin`).
+Para la CLI: `ssh -p 2203 admin@localhost` y `ssh -p 2204 admin@localhost` desde tu equipo (contraseña `admin`).
 
 ## Puesta en marcha y comprobaciones iniciales
 
@@ -95,7 +95,7 @@ El objetivo de la práctica es que las filas 3 y 4 funcionen a través del túne
 
 ## Paso 1: servidor L2TP en RD-204
 
-Todo se puede hacer en WebFig (`http://172.20.25.204`) o en la CLI. Se indican las dos rutas; elige una.
+Todo se puede hacer en WebFig (`http://localhost:8204`) o en la CLI. Se indican las dos rutas; elige una.
 
 ### 1.1 Pool de direcciones para los clientes
 
@@ -131,7 +131,7 @@ Compruébalo con `/interface l2tp-server server print`: `enabled: yes`.
 
 ## Paso 2: cliente L2TP en RA-203
 
-- WebFig (`http://172.20.25.203`): *PPP → Interface → New → L2TP Client*. *Name* `l2tp-vpn`, *Connect To* `192.168.120.204`, *User* `vpn`, *Password* `abc123.`, marca *Add Default Route*.
+- WebFig (`http://localhost:8203`): *PPP → Interface → New → L2TP Client*. *Name* `l2tp-vpn`, *Connect To* `192.168.120.204`, *User* `vpn`, *Password* `abc123.`, marca *Add Default Route*.
 - CLI:
   ```
   /interface l2tp-client add name=l2tp-vpn connect-to=192.168.120.204 user=vpn password=abc123. add-default-route=yes profile=default disabled=no
@@ -202,6 +202,13 @@ Los dos extremos del enlace son Mikrotik, así que se captura en el contenedor q
 sudo ip netns exec ra203 tcpdump -nni eth2 udp port 1701
 # con Wireshark:
 sudo ip netns exec ra203 tcpdump -U -nni eth2 -w - | wireshark -k -i -
+```
+
+Si no tienes `sudo` (por ejemplo, en los equipos del instituto), arranca `tcpdump` en un contenedor de la imagen Linux que comparte la red de RA-203: ve las mismas interfaces. Páralo con Ctrl+C y se borra solo:
+
+```bash
+docker run --rm -it --network container:ra203 --entrypoint tcpdump \
+    ghcr.io/jfdezgmez/bastionado-debian:latest -nni eth2 udp port 1701
 ```
 
 En VS Code también puedes capturar desde el árbol: nodo ra203 → interfaz `eth2` → *Capture*.
@@ -294,6 +301,7 @@ Para ver qué pasa en la conexión: `/log print where topics~"l2tp|ppp"` en los 
 | adm1 llega a dir1 pero no a Internet | El cliente no tiene ruta por defecto por el túnel | `add-default-route=yes`; comprueba el NAT de RD-204 |
 | Con IPsec no conecta | Clave `ipsec-secret` distinta en cada extremo | Escríbela igual en los dos |
 | `ip netns exec ra203` falla | Laboratorio no desplegado o nombre distinto | `sudo containerlab inspect -a`; usa el nombre de la columna *Name* |
+| `sudo: se requiere una contraseña` al capturar | No tienes permisos de administrador en el equipo | Usa la captura con `docker run ... --network container:ra203` del paso 4.1 |
 
 ## Configurar la práctica de una vez (último recurso)
 
@@ -318,4 +326,4 @@ cd practicas/p5.1-tuneles
 - Se puede repetir: antes de crear el pool, el perfil, el secret o el cliente, borra el que hubiera con el mismo nombre.
 - Entra en los Mikrotik por SSH con `admin`/`admin` sin pedirte la contraseña. Necesita `ssh` y `scp` en tu equipo, de OpenSSH 8.4 o posterior (Ubuntu 22.04, Debian 11 o más recientes).
 - Si un Mikrotik aún está arrancando, el script lo espera hasta 3 minutos. Si no responde, comprueba su arranque con `docker logs -f rd204`.
-- El disco de los Mikrotik se borra al destruir. Para no volver a necesitar el script, exporta tu configuración: `ssh admin@rd204 /export > rd204-mio.rsc` (y lo mismo con ra203).
+- El disco de los Mikrotik se borra al destruir. Para no volver a necesitar el script, exporta tu configuración: `ssh -p 2204 admin@localhost /export > rd204-mio.rsc`, y en RA-203 `ssh -p 2203 admin@localhost /export > ra203-mio.rsc`.

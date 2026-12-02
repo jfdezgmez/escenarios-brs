@@ -5,7 +5,8 @@
 #                                                     internet (192.168.122.0/24)
 #
 #   Desplegar:  sudo containerlab deploy -t p5.1-tuneles.clab.yml
-#   WebFig:     RA-203 http://172.20.25.203    RD-204 http://172.20.25.204   (admin / admin)
+#   WebFig:     RA-203 http://localhost:8203    RD-204 http://localhost:8204   (admin / admin)
+#   SSH:        RA-203 ssh -p 2203 admin@localhost   RD-204 ssh -p 2204 admin@localhost
 #   Destruir:   sudo containerlab destroy -t p5.1-tuneles.clab.yml --cleanup
 name: p5-1-tuneles
 prefix: ""
@@ -39,11 +40,17 @@ topology:
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.25.203
+      ports:         # WebFig y SSH en tu equipo (funciona también con Docker rootless)
+        - 127.0.0.1:8203:80
+        - 127.0.0.1:2203:22
       startup-config: configs/ra203.rsc
     rd204:           # VPN Server.  ether2 = LAN Dirección   ether3 = Internet   ether4 = enlace del túnel
       kind: mikrotik_ros
       image: bastionado/routeros:7
       mgmt-ipv4: 172.20.25.204
+      ports:         # WebFig y SSH en tu equipo (funciona también con Docker rootless)
+        - 127.0.0.1:8204:80
+        - 127.0.0.1:2204:22
       startup-config: configs/rd204.rsc
 
     internet:

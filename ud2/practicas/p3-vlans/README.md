@@ -109,7 +109,7 @@ Cada switch se configura con una línea del `.clab.yml`. Por ejemplo, Sw-pp: `la
 | Switches de GNS3 (propiedades del nodo) | Bridges Linux con VLANs (`bridge vlan show`) |
 | MT-LAN: trunk en ether1; ether4 a MT-WAN; ether5 config | Trunk en **ether2**; **ether3** a MT-WAN; gestión por ether1 |
 | MT-WAN: ether1 dmz, ether2 Internet, ether3 config | **ether2** dmz, **ether4** Internet, ether3 a MT-LAN |
-| WebFig en 192.168.122.100 / .200, admin/abc123. | **http://172.20.23.100** (MT-LAN) y **http://172.20.23.200** (MT-WAN), **admin/admin** |
+| WebFig en 192.168.122.100 / .200, admin/abc123. | **http://localhost:8100** (MT-LAN) y **http://localhost:8200** (MT-WAN), **admin/admin** |
 | debian_sat_flood con `apt install dsniff` | Nodo `sat-flood` con dsniff ya instalado (el laboratorio no tiene Internet) |
 
 Requisito especial: el núcleo de tu equipo debe admitir VLANs en bridges (`vlan_filtering`). Debian y Ubuntu lo traen activado.
@@ -133,7 +133,7 @@ Requisito especial: el núcleo de tu equipo debe admitir VLANs en bridges (`vlan
    - `e0` lleva 10, 20 y 30 **sin** `Egress Untagged`: es troncal, las tramas salen etiquetadas.
    - `e1` y `e6` tienen una sola VLAN con `PVID Egress Untagged`: son de acceso. Lo que entra sin etiqueta se asigna a esa VLAN y sale sin etiqueta.
    - `br0` es el propio switch; su VLAN 1 no se usa.
-3. Revisa MT-LAN, por CLI (`ssh admin@mt-lan`, contraseña `admin`) o en WebFig (`http://172.20.23.100`, menú *Interfaces → VLAN* e *IP → Addresses*):
+3. Revisa MT-LAN, por CLI (`ssh -p 2100 admin@localhost`, contraseña `admin`) o en WebFig (`http://localhost:8100`, menú *Interfaces → VLAN* e *IP → Addresses*):
    ```
    /interface vlan print
    /ip address print

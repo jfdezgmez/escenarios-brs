@@ -56,6 +56,19 @@ En las reglas de firewall, las interfaces de cada VLAN son `eth0.10`, `eth0.20`.
 /ip firewall filter add chain=input in-interface=ether1 action=accept comment="GESTION Containerlab - no borrar"
 ```
 
+Publicad su WebFig y su SSH en vuestro equipo con `ports:`, como en las prácticas. Así llegáis a ellos aunque no se pueda llegar a la red de gestión (con Docker rootless, como en los equipos del instituto). Cada Mikrotik con sus propios puertos:
+
+```yaml
+    r1:
+      kind: mikrotik_ros
+      image: bastionado/routeros:7
+      mgmt-ipv4: 172.20.30.201
+      ports:                    # WebFig en http://localhost:8201, SSH con ssh -p 2201 admin@localhost
+        - 127.0.0.1:8201:80
+        - 127.0.0.1:2201:22
+      startup-config: configs/r1.rsc
+```
+
 Cada Mikrotik necesita `/dev/kvm` y unos 256 MB de RAM, y tarda en arrancar. Usadlos donde aporten algo (por ejemplo, una sede con un router comercial) y Linux en el resto.
 
 **Internet.** El nodo `internet` no usa el grupo `lab`: necesita su interfaz de gestión (`eth0`) para salir de verdad a Internet. Une todos sus puertos de datos (`eth1`, `eth2`...) en una misma red. Las interfaces WAN de las sedes se conectan a él y tienen IPs de esa red, que hace de "Internet pública" del laboratorio.
@@ -67,7 +80,7 @@ Cada Mikrotik necesita `/dev/kvm` y unos 256 MB de RAM, y tarda en arrancar. Usa
 | Reglas iptables | `persist/<nodo>/` | `/etc/iptables` | `iptables-save > /etc/iptables/rules.v4` (se restaura sola al arrancar) |
 | Reglas nftables | `persist/<nodo>/` | `/etc/iptables` | `nft list ruleset > /etc/iptables/nftables.nft` (se restaura sola al arrancar) |
 | strongSwan | `swanctl/<nodo>/` | `/etc/swanctl/conf.d` | Los ficheros `.conf` que escribáis |
-| Mikrotik | `configs/<nodo>.rsc` | `startup-config` | `ssh admin@<nodo> /export > configs/<nodo>.rsc` (quitad las líneas de ether1 que añade Containerlab si dan error) |
+| Mikrotik | `configs/<nodo>.rsc` | `startup-config` | `ssh -p <puerto SSH> admin@localhost /export > configs/<nodo>.rsc` (quitad las líneas de ether1 que añade Containerlab si dan error) |
 
 Así, toda la configuración queda en ficheros del proyecto: es lo que entregaréis.
 

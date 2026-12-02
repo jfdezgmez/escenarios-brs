@@ -110,7 +110,7 @@ Fichero: `p2-firewall.clab.yml`. Todas las IPs, rutas y el NAT de salida ya est�
 | adm2 y sat2 eran VPCS | Son contenedores Linux | Sirven igual para probar; no les pondrás reglas |
 | Un switch troncal común | Cada red tiene su switch hasta RL | Las reglas con `-i eth0 -s ...` solo protegen si cada red llega por su propio cable |
 | RDE: ether1 dmz, ether2 config, ether3 NAT | ether1 **gestión**, ether2 dmz, ether3 Internet | Containerlab reserva ether1 |
-| WebFig en http://192.168.122.203, admin/abc123. | **http://172.20.22.203**, **admin/admin** | Red de gestión de Containerlab |
+| WebFig en http://192.168.122.203, admin/abc123. | **http://localhost:8203**, **admin/admin** (CLI: `ssh -p 2203 admin@localhost`) | Containerlab publica WebFig y SSH de RDE en tu equipo (`ports:` del `.clab.yml`) |
 | Nube NAT con DHCP | Nodo `internet` con IP fija 192.168.200.1 | Direcciones predecibles |
 
 En RDE ya existe una regla `GESTION Containerlab - no borrar` que acepta todo lo que entra por ether1. Déjala siempre la primera de `input`: si un `drop` queda por encima, perderás el WebFig.
@@ -120,7 +120,7 @@ En RDE ya existe una regla `GESTION Containerlab - no borrar` que acepta todo lo
 Requisitos: imagen de Mikrotik `bastionado/routeros:7` construida y virtualización disponible (`/dev/kvm`). Ver [Trabajar con Containerlab](../../docs/containerlab.md).
 
 1. Despliega: `cd practicas/p2-firewall && sudo containerlab deploy -t p2-firewall.clab.yml`.
-2. Espera 1-2 minutos a que arranque RDE. Está listo cuando `ssh admin@rde` (contraseña `admin`) muestra el prompt `[admin@RDE] >`, o cuando abre `http://172.20.22.203`.
+2. Espera 1-2 minutos a que arranque RDE. Está listo cuando `ssh -p 2203 admin@localhost` (contraseña `admin`) muestra el prompt `[admin@RDE] >`, o cuando abre `http://localhost:8203`.
 3. **Antes de poner ninguna regla**, comprueba que todo funciona. Así, si algo falla después, sabrás que es culpa de una regla y no de la red:
 
 | Desde | Comando | Esperado |
@@ -344,8 +344,8 @@ RDE es el router perimetral: une la DMZ (`ether2`) con Internet (`ether3`) y hac
 
 ### Cómo entrar
 
-- **WebFig:** `http://172.20.22.203`, usuario `admin`, contraseña `admin`. Menú *IP → Firewall*, pestaña *Filter Rules*, botón *New* (en versiones antiguas, *Add New*).
-- **CLI:** `ssh admin@rde` desde tu equipo. Puedes pegar los bloques de abajo tal cual.
+- **WebFig:** `http://localhost:8203`, usuario `admin`, contraseña `admin`. Menú *IP → Firewall*, pestaña *Filter Rules*, botón *New* (en versiones antiguas, *Add New*).
+- **CLI:** `ssh -p 2203 admin@localhost` desde tu equipo. Puedes pegar los bloques de abajo tal cual.
 
 La semántica es la misma que en iptables: cadena (*Chain*), condiciones (direcciones, protocolo, puertos, interfaces, *Connection State*), acción (*Action*) y comentario. Las reglas se evalúan de arriba abajo; en WebFig puedes arrastrarlas para cambiar el orden.
 
@@ -559,7 +559,7 @@ Guarda los ficheros de reglas (`fw.sh`, `rdi.nft`, `rde.rsc`) en el repositorio 
 | Una regla ACCEPT no actúa (contador a 0) | Hay una regla anterior que coincide antes, o interfaz/red mal puesta | Revisa el orden con `--line-numbers`; comprueba la interfaz con `ip -br addr` |
 | El tráfico sale pero no vuelve | Falta permitir ESTABLISHED en el otro router del camino | Revisa todas las puertas que atraviesa el paquete |
 | `dig` y `wget` no funcionan pero el ping interno sí | Tu equipo no tiene Internet, o RDE aún no tiene sus reglas | Prueba desde el nodo `internet`: `docker exec internet ping -c1 8.8.8.8` |
-| WebFig de RDE no carga | RDE arrancando, o un `drop` de input está por encima de la regla GESTION | Espera; por consola (`telnet rde 5000`) mueve o desactiva la regla |
+| WebFig de RDE no carga | RDE arrancando, o un `drop` de input está por encima de la regla GESTION | Espera; por consola (`docker exec -it rde telnet 127.0.0.1 5000`) mueve o desactiva la regla |
 | Me he bloqueado a mí mismo en un nodo Linux | Política DROP sin la regla adecuada | `docker exec` no depende de la red: entra y ejecuta `iptables -P INPUT ACCEPT; iptables -F` |
 | Las reglas vuelven solas tras desplegar | Hay un `rules.v4` guardado en `persist/<nodo>/` | Bórralo si quieres empezar de cero |
 | No veo los mensajes de LOG | Los LOG de contenedores están desactivados en el núcleo | `sudo sysctl -w net.netfilter.nf_log_all_netns=1` en tu equipo |

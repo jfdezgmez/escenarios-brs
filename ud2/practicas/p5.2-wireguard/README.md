@@ -63,7 +63,7 @@ Fichero: `p5.2-wireguard.clab.yml`.
 | --- | --- |
 | RD-204: ether1 LAN, ether2 hacia virbr0, ether3 NAT | **ether2** Internet (igual que antes), **ether3** LAN, ether1 gestión |
 | Las dos nubes virbr0 hacían de Internet | Nodo `internet` con IP 192.168.122.1 |
-| WebFig en 192.168.122.204, admin/abc123. | **http://172.20.26.204**, **admin/admin** (CLI: `ssh admin@rd204`) |
+| WebFig en 192.168.122.204, admin/abc123. | **http://localhost:8204**, **admin/admin** (CLI: `ssh -p 2204 admin@localhost`) |
 | `apt install wireguard` en adm1 | Ya instalado; el laboratorio no tiene Internet directo |
 
 Como ether2 sigue siendo la interfaz hacia Internet, los comandos de NAT no cambian.
@@ -83,7 +83,7 @@ Ese es el problema que resuelve la VPN: dar al empleado acceso a una red privada
 
 ## Paso 1: servidor WireGuard en RD-204
 
-Entra en la CLI (`ssh admin@rd204`, contraseña `admin`) o en WebFig (`http://172.20.26.204`, menú *WireGuard*).
+Entra en la CLI (`ssh -p 2204 admin@localhost`, contraseña `admin`) o en WebFig (`http://localhost:8204`, menú *WireGuard*).
 
 ```
 /interface wireguard add name=wg-empresa listen-port=51820
@@ -331,4 +331,4 @@ cd practicas/p5.2-wireguard
 - Se puede repetir las veces que haga falta. Si ya tenías un `wireguardclient.conf`, lo guarda antes como `wireguardclient.conf.copia`.
 - Entra en los Mikrotik por SSH con `admin`/`admin` sin pedirte la contraseña. Necesita `ssh` y `scp` en tu equipo, de OpenSSH 8.4 o posterior (Ubuntu 22.04, Debian 11 o más recientes).
 - Si un Mikrotik aún está arrancando, el script lo espera hasta 3 minutos. Si no responde, comprueba su arranque con `docker logs -f rd204`.
-- Las claves y `wireguardclient.conf` quedan en `wireguard/adm1`. El disco de RD-204 se borra al destruir: exporta su configuración con `ssh admin@rd204 /export > rd204-mio.rsc`.
+- Las claves y `wireguardclient.conf` quedan en `wireguard/adm1`. El disco de RD-204 se borra al destruir: exporta su configuración con `ssh -p 2204 admin@localhost /export > rd204-mio.rsc`.

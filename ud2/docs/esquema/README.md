@@ -1,6 +1,6 @@
 # Esquemas visuales de las prácticas
 
-Cada práctica tiene un `esquema.json` junto a su README. La web de la documentación (`docker compose up` en `ud2/`) lo dibuja como un esquema interactivo: el alumno avanza paso a paso y ve qué tiene que configurar en cada equipo, qué tráfico debe pasar y cuál debe bloquearse.
+Cada práctica de la UD2 y de la UD3 tiene un `esquema.json` junto a su README. La web de la documentación (`docker compose up` en `ud2/` o en `ud3/`) lo dibuja como un esquema interactivo: el alumno avanza paso a paso y ve qué tiene que configurar en cada equipo, qué tráfico debe pasar y cuál debe bloquearse.
 
 En el README, justo después del primer párrafo de **El escenario**:
 
@@ -10,7 +10,9 @@ En el README, justo después del primer párrafo de **El escenario**:
 
 En GitHub se ve solo el texto; en la web, el esquema. Para abrir directamente un paso: `.../practicas/p1-subnetting/?paso=3`.
 
-`tests/comprobar_repo.py` comprueba que el esquema existe, que el README lo incluye y que tiene **exactamente los mismos nodos y cables** que el `.clab.yml`. Si cambiáis la topología, actualizad el esquema.
+El componente (`esquema.js` y `esquema.css`) es el mismo para las dos unidades: `ud3/docs/esquema` es un enlace a esta carpeta. Un cambio aquí afecta a las dos webs.
+
+`tests/comprobar_repo.py` de cada unidad comprueba que el esquema existe, que el README lo incluye y que tiene **exactamente los mismos nodos y cables** que el `.clab.yml`. Si cambiáis la topología, actualizad el esquema.
 
 ## Formato
 

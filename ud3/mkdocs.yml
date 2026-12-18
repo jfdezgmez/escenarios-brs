@@ -1,0 +1,78 @@
+# Web de la documentación de la UD3 (criptografía, certificados y autenticación).
+#   Levantarla:  docker compose up      (desde ud3/)  ->  http://localhost:8003
+# Las páginas son los mismos README.md del repositorio: no hay que mantener dos copias.
+#
+# MkDocs no admite que este fichero esté dentro de la carpeta que publica. Por eso el
+# contenedor (docker-compose.yml) monta ud3/ en /docs/ud3 y este fichero en /docs/mkdocs.yml.
+# Para construir la web sin Docker, haced lo mismo: un directorio con este mkdocs.yml y un
+# enlace "ud3" a esta carpeta.
+site_name: BRS · UD3 · Criptografía y autenticación
+docs_dir: ud3
+site_dir: site
+use_directory_urls: true
+strict: false
+
+exclude_docs: |
+  /mkdocs.yml
+  /docker-compose.yml
+  site/
+  clab-*/
+  images/
+  tests/
+  .gitignore
+  **/trabajo/
+  **/LEEME.txt
+  docs/esquema/README.md
+
+nav:
+  - Inicio: README.md
+  - Trabajar en el laboratorio: docs/laboratorio.md
+  - Prácticas:
+      - "1 · Criptografía y firma digital": practicas/p1-criptografia-firma/README.md
+      - "2 · Certificados": practicas/p2-certificados/README.md
+      - "3 · Kerberos": practicas/p3-kerberos/README.md
+      - "4 · RADIUS": practicas/p4-radius/README.md
+      - "5 · TACACS+": practicas/p5-tacacs/README.md
+      - "6 · Redes inalámbricas (opcional)": practicas/p6-wifi/README.md
+
+theme:
+  name: material
+  language: es
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep orange
+      toggle: {icon: material/weather-night, name: Modo oscuro}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: deep orange
+      toggle: {icon: material/weather-sunny, name: Modo claro}
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+
+extra_css:
+  - docs/esquema/esquema.css
+extra_javascript:
+  - docs/esquema/esquema.js
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+plugins:
+  - search:
+      lang: es

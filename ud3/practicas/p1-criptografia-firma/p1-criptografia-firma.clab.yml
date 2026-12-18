@@ -1,0 +1,63 @@
+# Práctica 1 · Criptografía y firma digital
+# Alice y Bob se envían ficheros cifrados y firmados (también un contrato en PDF) por una red
+# compartida en la que Eva lo escucha todo.
+# "red" es un switch que no aprende direcciones MAC: reenvía cada trama por todos sus
+# puertos, como un hub o una wifi abierta.
+#
+#      alice (10.30.0.10)      bob (10.30.0.20)
+#             \                  /
+#              +------ red -----+
+#                       |
+#                 eva (10.30.0.66)
+#
+#   Desplegar:  sudo containerlab deploy -t p1-criptografia-firma.clab.yml
+#   Entrar:     docker exec -it alice bash      (empieza en /trabajo)
+#   Destruir:   sudo containerlab destroy -t p1-criptografia-firma.clab.yml --cleanup
+# Lo que guardéis en /trabajo de cada equipo está en trabajo/<equipo>/ de esta carpeta:
+# sobrevive al destruir el laboratorio.
+name: ud3-p1-criptografia-firma
+prefix: ""
+
+mgmt:
+  network: clab-ud3-p1
+  ipv4-subnet: 172.20.40.0/24
+
+topology:
+  groups:
+    # Nodos sin red de gestión: sus interfaces de datos empiezan en eth0
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      network-mode: none
+
+  nodes:
+    red:
+      group: lab
+      exec:
+        - lab-switch e0 e1 e2
+        # ageing_time 0: no recuerda qué MAC hay en cada puerto, así que lo reenvía todo a todos
+        - ip link set br0 type bridge ageing_time 0
+
+    alice:
+      group: lab
+      binds: [trabajo/alice:/trabajo]
+      exec:
+        - ip addr add 10.30.0.10/24 dev eth0
+        - lab-hosts "10.30.0.20 bob" "10.30.0.66 eva"
+    bob:
+      group: lab
+      binds: [trabajo/bob:/trabajo]
+      exec:
+        - ip addr add 10.30.0.20/24 dev eth0
+        - lab-hosts "10.30.0.10 alice" "10.30.0.66 eva"
+    eva:
+      group: lab
+      binds: [trabajo/eva:/trabajo]
+      exec:
+        - ip addr add 10.30.0.66/24 dev eth0
+        - lab-hosts "10.30.0.10 alice" "10.30.0.20 bob"
+
+  links:
+    - endpoints: ["alice:eth0", "red:e0"]
+    - endpoints: ["bob:eth0", "red:e1"]
+    - endpoints: ["eva:eth0", "red:e2"]

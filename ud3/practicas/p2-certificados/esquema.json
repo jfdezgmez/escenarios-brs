@@ -1,0 +1,345 @@
+{
+  "titulo": "Práctica 2 · Certificados: CA propia, HTTPS y certificado de cliente",
+  "lienzo": [
+    1000,
+    620
+  ],
+  "zonas": [
+    {
+      "x": 20,
+      "y": 15,
+      "w": 960,
+      "h": 330,
+      "etiqueta": "Red de los usuarios · 10.32.0.0/24",
+      "color": "azul"
+    },
+    {
+      "x": 300,
+      "y": 375,
+      "w": 680,
+      "h": 230,
+      "etiqueta": "Red de la intranet · 10.32.1.0/24",
+      "color": "verde"
+    }
+  ],
+  "nodos": {
+    "ca": {
+      "tipo": "servidor",
+      "x": 160,
+      "y": 120,
+      "etiqueta": "ca (CA)"
+    },
+    "red": {
+      "tipo": "switch",
+      "x": 500,
+      "y": 120
+    },
+    "cliente": {
+      "tipo": "host",
+      "x": 840,
+      "y": 120,
+      "etiqueta": "cliente (Ana)"
+    },
+    "www": {
+      "tipo": "servidor",
+      "x": 500,
+      "y": 300,
+      "etiqueta": "www (nginx)"
+    },
+    "intranet": {
+      "tipo": "servidor",
+      "x": 840,
+      "y": 490
+    }
+  },
+  "cables": [
+    {
+      "a": "ca:eth0",
+      "b": "red:e0"
+    },
+    {
+      "a": "www:eth1",
+      "b": "red:e1"
+    },
+    {
+      "a": "cliente:eth0",
+      "b": "red:e2"
+    },
+    {
+      "a": "www:eth2",
+      "b": "intranet:eth0"
+    }
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario: CA, servidor web, cliente e intranet",
+      "texto": "ca será la autoridad de certificación, www el servidor web www.bastionado.isc y, más adelante, el proxy inverso de la intranet, y cliente el equipo de Ana. La intranet (ya configurada, usuario ana / abc123.) está en su propia red: solo se llega a ella por www. www tiene además la red de gestión: publica su 443 en 127.0.0.1:8443 de tu equipo y sale a Internet. nginx está instalado sin ningún sitio en www.",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "ca:eth0": "10.32.0.10/24",
+        "www:eth1": "10.32.0.80/24",
+        "www:eth2": "10.32.1.1/24",
+        "cliente:eth0": "10.32.0.100/24",
+        "intranet:eth0": "10.32.1.80/24"
+      },
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nnginx sin sitios",
+        "ca": "/trabajo",
+        "cliente": "/trabajo",
+        "intranet": "nginx :80\nHTTP Basic (ana / abc123.)"
+      }
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · La autoridad de certificación",
+      "texto": "En ca: openssl genrsa -aes256 -out CA.key 4096 y openssl req -x509 -new crea el certificado raíz, firmado por sí mismo (Issuer = Subject), con CA:TRUE y keyUsage keyCertSign, cRLSign. Cinco años de validez.",
+      "enlace": "#paso-1-la-autoridad-de-certificacion",
+      "notas": {
+        "ca": "CA.key (RSA 4096, con pass phrase)\nCA.pem (raíz, CA:TRUE)"
+      }
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Clave y petición (CSR) del servidor",
+      "texto": "En www: su clave privada (sin pass phrase, nginx debe leerla al arrancar; la protegen los permisos 600) y la CSR con CN=www.bastionado.isc, firmada con esa clave. La CSR viaja a ca con scp; la clave privada no sale de www.",
+      "enlace": "#paso-2-la-clave-y-la-peticion-del-servidor",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nwww.bastionado.isc.key (privada)\nwww.bastionado.isc.csr",
+        "ca": "CA.key (RSA 4096, con pass phrase)\nCA.pem (raíz, CA:TRUE)\n+ www.bastionado.isc.csr"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "www",
+            "red",
+            "ca"
+          ],
+          "etiqueta": "www → ca: scp de la CSR (no lleva la clave privada)",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · La CA firma el certificado",
+      "texto": "En ca: www.ext fija las extensiones (CA:FALSE, serverAuth, subjectAltName = www.bastionado.isc y www.bastionado.localhost) y openssl x509 -req … -CAcreateserial -extfile www.ext firma un año. openssl verify -CAfile CA.pem da OK. El certificado y CA.pem vuelven a www.",
+      "enlace": "#paso-3-la-ca-firma-el-certificado",
+      "notas": {
+        "ca": "CA.key (RSA 4096, con pass phrase)\nCA.pem (raíz, CA:TRUE)\nwww.ext · CA.srl\nwww.bastionado.isc.crt (firmado)",
+        "www": "eth0 gestión → 127.0.0.1:8443\nwww.bastionado.isc.key (privada)\nwww.bastionado.isc.crt · CA.pem"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "ca",
+            "red",
+            "www"
+          ],
+          "etiqueta": "ca → www: scp del certificado y de CA.pem",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · HTTPS con nginx y confianza en el cliente",
+      "texto": "nginx sirve www.bastionado.isc en 443 (TLS 1.2 y 1.3) y redirige el 80. El cliente rechaza el certificado hasta tener la CA (--cacert, o en el almacén con update-ca-certificates). Por IP falla siempre: 10.32.0.80 no está en el subjectAltName.",
+      "enlace": "#paso-4-https-con-nginx",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nnginx: 443 ssl (TLS 1.2/1.3)\n80 → 301 https\nwww.bastionado.isc.crt + .key",
+        "cliente": "CA.pem\n/usr/local/share/ca-certificates/\nca-bastionado.crt"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www"
+          ],
+          "etiqueta": "curl https://www.bastionado.isc sin la CA: unable to get local issuer certificate",
+          "estado": "bloqueado",
+          "hasta": "cliente"
+        },
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www"
+          ],
+          "etiqueta": "con la CA: «Bastionado ISC: conexión segura»",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www"
+          ],
+          "etiqueta": "curl https://10.32.0.80: el nombre no está en el certificado",
+          "estado": "bloqueado",
+          "hasta": "cliente"
+        }
+      ]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · El navegador de tu equipo",
+      "texto": "https://www.bastionado.localhost:8443 llega a www por su red de gestión. El navegador avisa hasta que importas trabajo/ca/CA.pem como autoridad para sitios web. Con https://localhost:8443 sigue fallando: ese nombre no está en el subjectAltName. Mantén la CA importada: la necesitas en el paso 11.",
+      "enlace": "#paso-5-el-navegador-de-tu-equipo",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nnginx: 443 ssl (TLS 1.2/1.3)\n80 → 301 https\nnavegador: https://www.bastionado.localhost:8443"
+      }
+    },
+    {
+      "corto": "6",
+      "titulo": "Paso 6 · Formatos e inspección",
+      "texto": "En www: el PKCS#12 (.p12) reúne certificado, clave y CA protegidos con contraseña; el DER es el mismo certificado en binario. Con openssl s_client desde www (que sale a Internet) se inspecciona el certificado de una web real y su cadena: servidor, intermedia y raíz.",
+      "enlace": "#paso-6-formatos-e-inspeccion-de-certificados",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nnginx: 443 ssl (TLS 1.2/1.3)\nwww.bastionado.isc.p12 (cert + clave + CA)\nwww.bastionado.isc.der\nopenssl s_client → web pública"
+      }
+    },
+    {
+      "corto": "7",
+      "titulo": "Paso 7 · Una intranet detrás de un proxy inverso",
+      "texto": "Desde cliente no hay ruta a 10.32.1.80. www añade un segundo sitio, intranet.bastionado.isc, que reenvía las peticiones a la intranet (upstream y proxy_pass). Sin usuario, 401; con -u ana:abc123., dentro, y la intranet ve la IP de www. Una captura en www muestra Authorization: Basic YW5hOmFiYzEyMy4=, que en Base64 es ana:abc123.",
+      "enlace": "#paso-7-una-intranet-detras-de-un-proxy-inverso",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nsitio www.bastionado.isc (443)\nsitio intranet: :80 → proxy_pass 10.32.1.80"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www",
+            "intranet"
+          ],
+          "etiqueta": "HTTP con Authorization: Basic: la contraseña se lee en la captura",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "8",
+      "titulo": "Paso 8 · El certificado de la intranet, con la misma CA",
+      "texto": "www crea la clave y la CSR de intranet.bastionado.isc; la misma CA firma con -CAserial CA.srl (el número siguiente al de www) y subjectAltName intranet.bastionado.isc e intranet.bastionado.localhost. El sitio pasa a HTTPS: nginx elige el certificado por SNI. cliente ya confía en la CA desde el paso 4. La contraseña ya no se ve en la captura, pero sigue siendo el único factor.",
+      "enlace": "#paso-8-el-certificado-de-la-intranet-con-la-misma-ca",
+      "notas": {
+        "ca": "CA.key · CA.pem · CA.srl\nwww.bastionado.isc.crt\nintranet.bastionado.isc.crt",
+        "www": "eth0 gestión → 127.0.0.1:8443\n443: dos sitios, cada uno con su certificado (SNI)\nintranet: 80 → 301 https\nproxy_pass 10.32.1.80"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "www",
+            "red",
+            "ca"
+          ],
+          "etiqueta": "scp de la CSR de la intranet",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "ca",
+            "red",
+            "www"
+          ],
+          "etiqueta": "scp del certificado",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www",
+            "intranet"
+          ],
+          "etiqueta": "HTTPS con contraseña: cifrado, pero un solo factor",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "9",
+      "titulo": "Paso 9 · El certificado de cliente de Ana",
+      "texto": "Ana crea en cliente su clave (con pass phrase) y la CSR. La misma CA firma con extendedKeyUsage clientAuth y sin subjectAltName. cliente junta certificado, clave y CA en ana.p12 para el navegador. La clave privada no sale de cliente.",
+      "enlace": "#paso-9-el-certificado-de-cliente-de-ana",
+      "notas": {
+        "ca": "CA.key · CA.pem · CA.srl\nwww · intranet · ana.crt (clientAuth)",
+        "cliente": "CA en el almacén de confianza\nana.key (privada) · ana.crt\nana.p12"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "ca"
+          ],
+          "etiqueta": "scp de ana.csr",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "ca",
+            "red",
+            "cliente"
+          ],
+          "etiqueta": "scp de ana.crt",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "10",
+      "titulo": "Paso 10 · Exigir el certificado de cliente",
+      "texto": "En el sitio de la intranet, ssl_client_certificate CA.pem y ssl_verify_client optional: sin certificado, 403 en www; con certificado y sin contraseña, 401 de la intranet; con los dos, dentro, y la intranet recibe el Subject en X-SSL-Client-S-DN. Un certificado falso con el mismo nombre: 400. www.bastionado.isc sigue sin pedir certificado.",
+      "enlace": "#paso-10-exigir-el-certificado-de-cliente",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nintranet: ssl_verify_client optional (CA.pem)\nsin certificado → 403\nwww.bastionado.isc: sin cambios"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www"
+          ],
+          "etiqueta": "sin certificado: 403 en www",
+          "estado": "bloqueado",
+          "hasta": "www"
+        },
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www"
+          ],
+          "etiqueta": "certificado autofirmado con el nombre de Ana: 400",
+          "estado": "bloqueado",
+          "hasta": "www"
+        },
+        {
+          "ruta": [
+            "cliente",
+            "red",
+            "www",
+            "intranet"
+          ],
+          "etiqueta": "certificado de Ana + contraseña: dentro",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "11",
+      "titulo": "Paso 11 · El certificado de cliente en el navegador",
+      "texto": "Con la CA ya importada, importa trabajo/cliente/ana.p12 en tus certificados. En https://intranet.bastionado.localhost:8443 el navegador pide elegir el certificado y luego la contraseña; www.bastionado.localhost no pide nada. Sin el certificado, 403. Borra la CA y el certificado de Ana al terminar.",
+      "enlace": "#paso-11-el-certificado-de-cliente-en-el-navegador",
+      "notas": {
+        "www": "eth0 gestión → 127.0.0.1:8443\nnavegador: https://intranet.bastionado.localhost:8443\n(certificado de Ana + contraseña)"
+      }
+    }
+  ]
+}

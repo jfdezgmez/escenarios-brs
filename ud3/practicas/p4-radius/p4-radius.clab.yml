@@ -1,0 +1,65 @@
+# Práctica 4 · Autenticación: RADIUS
+# El proxy web (Squid) solo deja navegar a quien se identifica, y no guarda las contraseñas:
+# se las pregunta al servidor RADIUS (FreeRADIUS). El proxy es el NAS, el cliente de RADIUS.
+#
+#   radius (10.43.0.10)   cliente (10.43.0.100)
+#          \                  /
+#           +----- red -----+
+#                    |
+#           proxy (eth1 10.43.0.1) ---- Internet (por la red de gestión, eth0)
+#
+#   proxy tiene además la red de gestión (eth0): sale a Internet y publica el proxy en
+#   vuestro equipo (127.0.0.1:3128), para probarlo con el navegador.
+#
+#   Desplegar:  sudo containerlab deploy -t p4-radius.clab.yml
+#   Entrar:     docker exec -it radius bash      (empieza en /trabajo)
+#   Navegador:  proxy HTTP 127.0.0.1, puerto 3128   (cuando Squid esté en marcha, paso 3)
+#   Destruir:   sudo containerlab destroy -t p4-radius.clab.yml --cleanup
+# FreeRADIUS y Squid están instalados sin configurar: la configuración se pierde al destruir.
+name: ud3-p4-radius
+prefix: ""
+
+mgmt:
+  network: clab-ud3-p4
+  ipv4-subnet: 172.20.46.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      network-mode: none
+
+  nodes:
+    red:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+
+    radius:
+      group: lab
+      binds: [trabajo/radius:/trabajo]
+      exec:
+        - ip addr add 10.43.0.10/24 dev eth0
+        - lab-hosts "10.43.0.10 radius" "10.43.0.1 proxy" "10.43.0.100 cliente"
+
+    # Con red de gestión (eth0): sale a Internet y publica el 3128 en 127.0.0.1:3128
+    proxy:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      binds: [trabajo/proxy:/trabajo]
+      ports: [127.0.0.1:3128:3128]
+      exec:
+        - ip addr add 10.43.0.1/24 dev eth1
+        - lab-hosts "10.43.0.10 radius" "10.43.0.1 proxy" "10.43.0.100 cliente"
+
+    cliente:
+      group: lab
+      binds: [trabajo/cliente:/trabajo]
+      exec:
+        - ip addr add 10.43.0.100/24 dev eth0
+        - lab-hosts "10.43.0.10 radius" "10.43.0.1 proxy" "10.43.0.100 cliente"
+
+  links:
+    - endpoints: ["radius:eth0", "red:e0"]
+    - endpoints: ["proxy:eth1", "red:e1"]
+    - endpoints: ["cliente:eth0", "red:e2"]

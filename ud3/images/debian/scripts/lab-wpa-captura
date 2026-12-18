@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Genera una captura (.pcap) con un handshake WPA2 de 4 vias para una practica.
+
+Containerlab no tiene wifi real (no se puede cargar mac80211_hwsim sin privilegios),
+asi que no se puede capturar un handshake de verdad. Este script construye una captura
+valida -- beacon del punto de acceso y las dos primeras tramas EAPOL del handshake --
+a partir de un SSID y una frase de paso, sin descargar nada de Internet. aircrack-ng
+la rompe si la frase esta en el diccionario, igual que una captura real.
+
+La criptografia es la del estandar 802.11i / WPA2-CCMP:
+  PMK = PBKDF2-HMAC-SHA1(frase, SSID, 4096, 32)
+  PTK = PRF-512(PMK, "Pairwise key expansion", min/max(MAC) || min/max(nonce))
+  KCK = PTK[0:16]
+  MIC del mensaje 2 = HMAC-SHA1(KCK, trama EAPOL con el campo MIC a cero)[0:16]
+
+Uso:  lab-wpa-captura SSID "frase de paso" salida.pcap
+"""
+import hashlib
+import hmac
+import struct
+import sys
+
+AP_MAC = bytes.fromhex("02000000aa00")   # BSSID (direccion del autenticador, AA)
+STA_MAC = bytes.fromhex("02000000bb00")  # cliente (direccion del suplicante, SPA)
+ANONCE = bytes(range(32))                # nonce del AP (fijo, para que la captura sea reproducible)
+SNONCE = bytes(range(32, 64))            # nonce del cliente
+
+
+def prf512(key, label, data):
+    """PRF-512 de 802.11i: 512 bits con HMAC-SHA1 encadenado."""
+    out = b""
+    i = 0
+    while len(out) < 64:
+        out += hmac.new(key, label + b"\x00" + data + bytes([i]), hashlib.sha1).digest()
+        i += 1
+    return out[:64]
+
+
+def ptk(pmk, ap, sta, anonce, snonce):
+    data = min(ap, sta) + max(ap, sta) + min(anonce, snonce) + max(anonce, snonce)
+    return prf512(pmk, b"Pairwise key expansion", data)
+
+
+def eapol_key(key_info, nonce, mic=b"\x00" * 16, key_data=b""):
+    """Cuerpo 802.1X (EAPOL) de una trama EAPOL-Key WPA2 (descriptor tipo 2)."""
+    body = struct.pack("!B", 2)              # Key Descriptor Type = 2 (RSN/WPA2)
+    body += struct.pack("!H", key_info)      # Key Information
+    body += struct.pack("!H", 16)            # Key Length (CCMP = 16)
+    body += struct.pack("!Q", 1)             # Replay Counter
+    body += nonce                            # Key Nonce (32)
+    body += b"\x00" * 16                     # EAPOL Key IV
+    body += b"\x00" * 8                      # Key RSC
+    body += b"\x00" * 8                      # Key ID (reservado)
+    body += mic                              # Key MIC (16)
+    body += struct.pack("!H", len(key_data)) # Key Data Length
+    body += key_data
+    # Cabecera EAPOL: version 2, tipo 3 (Key), longitud del cuerpo
+    return struct.pack("!BBH", 2, 3, len(body)) + body
+
+
+# IE RSN (WPA2-PSK con CCMP): lo lleva el beacon y el mensaje 2 (como Key Data)
+RSN_IE = bytes.fromhex("30140100000fac040100000fac040100000fac020000")
+
+LLC_EAPOL = bytes.fromhex("aaaa03000000888e")  # LLC/SNAP + EtherType 0x888E (EAPOL)
+
+
+def dot11_data(from_ds, eapol):
+    """Trama 802.11 de datos que transporta EAPOL (ToDS/FromDS segun el sentido)."""
+    fc = 0x0208 if from_ds else 0x0108       # Type=Data, FromDS o ToDS
+    frame = struct.pack("<H", fc)
+    frame += b"\x00\x00"                      # Duration
+    if from_ds:                              # AP -> cliente: addr1=STA addr2=BSSID addr3=BSSID
+        frame += STA_MAC + AP_MAC + AP_MAC
+    else:                                    # cliente -> AP: addr1=BSSID addr2=STA addr3=BSSID
+        frame += AP_MAC + STA_MAC + AP_MAC
+    frame += b"\x00\x00"                      # Sequence Control
+    frame += LLC_EAPOL + eapol
+    return frame
+
+
+def dot11_beacon(ssid):
+    frame = struct.pack("<H", 0x0080)         # Type=Management, Subtype=Beacon
+    frame += b"\x00\x00"                       # Duration
+    frame += b"\xff\xff\xff\xff\xff\xff" + AP_MAC + AP_MAC
+    frame += b"\x00\x00"                       # Sequence Control
+    frame += b"\x00" * 8                       # Timestamp
+    frame += struct.pack("<H", 100)            # Beacon interval
+    frame += struct.pack("<H", 0x0411)         # Capabilities (ESS + Privacy)
+    ssid_b = ssid.encode()
+    frame += b"\x00" + bytes([len(ssid_b)]) + ssid_b          # SSID
+    frame += bytes.fromhex("010482848b96")                     # Tasas soportadas
+    frame += bytes.fromhex("030101")                           # Canal 1
+    frame += RSN_IE                                            # RSN (WPA2)
+    return frame
+
+
+def pcap(frames, salida):
+    """Escribe las tramas en un .pcap con enlace 105 (IEEE 802.11)."""
+    with open(salida, "wb") as f:
+        f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 105))
+        for i, fr in enumerate(frames):
+            f.write(struct.pack("<IIII", i, 0, len(fr), len(fr)) + fr)
+
+
+def main():
+    if len(sys.argv) != 4:
+        sys.exit("Uso: lab-wpa-captura SSID \"frase de paso\" salida.pcap")
+    ssid, frase, salida = sys.argv[1], sys.argv[2], sys.argv[3]
+
+    pmk = hashlib.pbkdf2_hmac("sha1", frase.encode(), ssid.encode(), 4096, 32)
+    kck = ptk(pmk, AP_MAC, STA_MAC, ANONCE, SNONCE)[:16]
+
+    # Mensaje 1 (AP -> cliente): ANonce, sin MIC. Key Info: version 2, pairwise, Ack.
+    m1 = dot11_data(True, eapol_key(0x008a, ANONCE))
+    # Mensaje 2 (cliente -> AP): SNonce y MIC. Key Info: version 2, pairwise, MIC.
+    m2_sin_mic = eapol_key(0x010a, SNONCE, key_data=RSN_IE)
+    mic = hmac.new(kck, m2_sin_mic, hashlib.sha1).digest()[:16]
+    m2 = dot11_data(False, eapol_key(0x010a, SNONCE, mic=mic, key_data=RSN_IE))
+
+    pcap([dot11_beacon(ssid), m1, m2], salida)
+    print(f"[lab-wpa-captura] {salida}: beacon de \"{ssid}\" y handshake de 4 vias (2 mensajes)")
+
+
+if __name__ == "__main__":
+    main()

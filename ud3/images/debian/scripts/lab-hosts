@@ -1,0 +1,11 @@
+#!/bin/bash
+# Añade nombres a /etc/hosts del nodo (los nodos del laboratorio no tienen DNS).
+#
+# Uso:  lab-hosts "10.3.0.1 alice" "10.3.2.10 www.bastionado.isc www"
+#   Cada argumento es una línea de /etc/hosts: IP y uno o varios nombres.
+#   Se puede repetir: no duplica una línea que ya esté.
+set -e
+for linea in "$@"; do
+    grep -qxF "$linea" /etc/hosts || echo "$linea" >> /etc/hosts
+done
+echo "[lab-hosts] $# nombre(s) en /etc/hosts"

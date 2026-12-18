@@ -1,0 +1,57 @@
+# Práctica 3 · Autenticación: Kerberos
+# El KDC autentica a los usuarios y les da tiques; con ellos entran por SSH en el servidor
+# sin escribir la contraseña y sin que ninguna contraseña viaje por la red.
+#
+#   kdc (10.42.0.10)   servidor (10.42.0.20)   cliente (10.42.0.100)
+#          \                  |                  /
+#           +---------------- red --------------+
+#
+#   Reino Kerberos: BASTIONADO.ISC. Nombres: kdc.bastionado.isc, servidor.bastionado.isc...
+#   Desplegar:  sudo containerlab deploy -t p3-kerberos.clab.yml
+#   Entrar:     docker exec -it kdc bash      (empieza en /trabajo)
+#   Destruir:   sudo containerlab destroy -t p3-kerberos.clab.yml --cleanup
+# Kerberos está instalado sin configurar: la configuración se pierde al destruir el laboratorio.
+name: ud3-p3-kerberos
+prefix: ""
+
+mgmt:
+  network: clab-ud3-p3
+  ipv4-subnet: 172.20.45.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      network-mode: none
+
+  nodes:
+    red:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+
+    kdc:
+      group: lab
+      binds: [trabajo/kdc:/trabajo]
+      exec:
+        - ip addr add 10.42.0.10/24 dev eth0
+        - lab-hosts "10.42.0.10 kdc.bastionado.isc kdc" "10.42.0.20 servidor.bastionado.isc servidor" "10.42.0.100 cliente.bastionado.isc cliente"
+
+    servidor:
+      group: lab
+      binds: [trabajo/servidor:/trabajo]
+      exec:
+        - ip addr add 10.42.0.20/24 dev eth0
+        - lab-hosts "10.42.0.10 kdc.bastionado.isc kdc" "10.42.0.20 servidor.bastionado.isc servidor" "10.42.0.100 cliente.bastionado.isc cliente"
+
+    cliente:
+      group: lab
+      binds: [trabajo/cliente:/trabajo]
+      exec:
+        - ip addr add 10.42.0.100/24 dev eth0
+        - lab-hosts "10.42.0.10 kdc.bastionado.isc kdc" "10.42.0.20 servidor.bastionado.isc servidor" "10.42.0.100 cliente.bastionado.isc cliente"
+
+  links:
+    - endpoints: ["kdc:eth0", "red:e0"]
+    - endpoints: ["servidor:eth0", "red:e1"]
+    - endpoints: ["cliente:eth0", "red:e2"]

@@ -1,0 +1,84 @@
+{
+  "titulo": "Práctica 3 · Kerberos",
+  "lienzo": [1000, 480],
+  "zonas": [
+    {"x": 20, "y": 15, "w": 960, "h": 450, "etiqueta": "Reino BASTIONADO.ISC · 10.42.0.0/24", "color": "azul"}
+  ],
+  "nodos": {
+    "kdc": {"tipo": "servidor", "x": 180, "y": 130, "etiqueta": "kdc.bastionado.isc"},
+    "servidor": {"tipo": "servidor", "x": 180, "y": 360, "etiqueta": "servidor.bastionado.isc"},
+    "red": {"tipo": "switch", "x": 500, "y": 245},
+    "cliente": {"tipo": "host", "x": 830, "y": 245}
+  },
+  "cables": [
+    {"a": "kdc:eth0", "b": "red:e0"},
+    {"a": "servidor:eth0", "b": "red:e1"},
+    {"a": "cliente:eth0", "b": "red:e2"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario: KDC, servidor SSH y cliente",
+      "texto": "Los paquetes de Kerberos están instalados sin configurar. Los tres equipos resuelven los nombres con /etc/hosts: Kerberos los necesita, porque los tiques se piden para un nombre de servidor.",
+      "enlace": "#el-escenario",
+      "interfaces": {"kdc:eth0": "10.42.0.10/24", "servidor:eth0": "10.42.0.20/24", "cliente:eth0": "10.42.0.100/24"},
+      "notas": {"kdc": "Kerberos sin configurar", "servidor": "sshd con contraseña"}
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · El reino",
+      "texto": "krb5.conf, igual en los tres equipos: reino BASTIONADO.ISC con el KDC en kdc.bastionado.isc. En kdc, kdc.conf pasa a BASTIONADO.ISC (preautenticación, tiques de 10 h) y krb5_newrealm crea la base de datos cifrada con la clave maestra y arranca krb5kdc (puerto 88) y kadmind.",
+      "enlace": "#paso-1-el-reino",
+      "notas": {"kdc": "krb5kdc :88 · kadmind\nbase de datos + stash", "servidor": "krb5.conf", "cliente": "krb5.conf"}
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Los principales y la keytab",
+      "texto": "kadmin.local crea ana (clave derivada de su contraseña, REQUIRES_PRE_AUTH) y host/servidor.bastionado.isc (clave aleatoria). ktadd exporta la clave del servidor a una keytab, que viaja por scp a servidor:/etc/krb5.keytab.",
+      "enlace": "#paso-2-los-principales-y-la-keytab",
+      "notas": {"kdc": "krb5kdc :88 · kadmind\nana · host/servidor\nkrbtgt · K/M", "servidor": "krb5.conf\n/etc/krb5.keytab (kvno 2)"},
+      "flujos": [
+        {"ruta": ["kdc", "red", "servidor"], "etiqueta": "scp de la keytab: equivale a la contraseña del servidor", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · SSH con Kerberos",
+      "texto": "En servidor: keytab con permisos 600, cuenta local ana sin contraseña (! en shadow) y GSSAPIAuthentication yes en sshd_config. El cliente ya trae GSSAPI activado en ssh_config.",
+      "enlace": "#paso-3-ssh-con-kerberos",
+      "notas": {"servidor": "keytab (600)\nusuaria ana sin contraseña\nsshd: GSSAPI"}
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · El tique y el acceso",
+      "texto": "kinit ana: AS-REQ, PREAUTH_REQUIRED, AS-REQ con preautenticación y AS-REP con el TGT. ssh ana@servidor.bastionado.isc: TGS-REQ/TGS-REP con el tique de servicio, que el servidor descifra con su keytab. La contraseña no viaja. Sin tique (kdestroy) o por IP: Permission denied.",
+      "enlace": "#paso-4-el-tique-y-el-acceso",
+      "notas": {"cliente": "TGT krbtgt/BASTIONADO.ISC\ntique host/servidor.bastionado.isc"},
+      "flujos": [
+        {"ruta": ["cliente", "red", "kdc"], "etiqueta": "AS-REQ/AS-REP (kinit) y TGS-REQ/TGS-REP: puerto 88, sin contraseña", "estado": "ok"},
+        {"ruta": ["cliente", "red", "servidor"], "etiqueta": "ssh con el tique de servicio: entra sin contraseña", "estado": "ok"},
+        {"ruta": ["cliente", "red", "servidor"], "etiqueta": "ssh sin tique o por IP: Permission denied", "estado": "bloqueado", "hasta": "servidor"}
+      ]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · Delegar el tique",
+      "texto": "Con GSSAPIDelegateCredentials=yes el cliente envía una copia de su TGT (forwardable) al servidor: Ana tiene tiques allí sin hacer kinit. El servidor puede usarlo para hacerse pasar por ella hasta que caduque.",
+      "enlace": "#paso-5-delegar-el-tique",
+      "notas": {"servidor": "keytab · ana sin contraseña\nsshd: GSSAPI\nTGT de ana delegado"},
+      "flujos": [
+        {"ruta": ["cliente", "red", "servidor"], "etiqueta": "ssh con delegación: el TGT viaja al servidor", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "6",
+      "titulo": "Paso 6 · La preautenticación",
+      "texto": "Con modprinc -requires_preauth ana, el KDC responde al primer AS-REQ con un AS-REP cifrado con la clave de Ana: cualquiera puede pedirlo y probar contraseñas sin conexión (AS-REP roasting). modprinc +requires_preauth ana lo deja como estaba.",
+      "enlace": "#paso-6-la-preautenticacion",
+      "notas": {"kdc": "krb5kdc :88 · kadmind\nana: REQUIRES_PRE_AUTH\n(quitado y vuelto a poner)"},
+      "flujos": [
+        {"ruta": ["cliente", "red", "kdc"], "etiqueta": "sin preautenticación: AS-REP a quien lo pida", "estado": "ok"}
+      ]
+    }
+  ]
+}

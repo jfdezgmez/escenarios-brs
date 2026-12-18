@@ -1,0 +1,2 @@
+Carpeta /trabajo del equipo atacante.
+Lo que guardes ahí aparece aquí y no se pierde al destruir el laboratorio.

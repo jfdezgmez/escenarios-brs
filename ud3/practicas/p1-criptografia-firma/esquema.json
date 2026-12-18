@@ -1,0 +1,345 @@
+{
+  "titulo": "Práctica 1 · Criptografía y firma digital en una red escuchada",
+  "lienzo": [
+    1000,
+    560
+  ],
+  "zonas": [
+    {
+      "x": 20,
+      "y": 15,
+      "w": 960,
+      "h": 530,
+      "etiqueta": "Red compartida · 10.30.0.0/24",
+      "color": "gris"
+    }
+  ],
+  "nodos": {
+    "alice": {
+      "tipo": "host",
+      "x": 160,
+      "y": 110
+    },
+    "red": {
+      "tipo": "switch",
+      "x": 500,
+      "y": 110,
+      "tarjeta": "abajo"
+    },
+    "bob": {
+      "tipo": "host",
+      "x": 840,
+      "y": 110
+    },
+    "eva": {
+      "tipo": "atacante",
+      "x": 500,
+      "y": 360
+    }
+  },
+  "cables": [
+    {
+      "a": "alice:eth0",
+      "b": "red:e0"
+    },
+    {
+      "a": "bob:eth0",
+      "b": "red:e1"
+    },
+    {
+      "a": "eva:eth0",
+      "b": "red:e2"
+    }
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario: una red en la que todos lo oyen todo",
+      "texto": "alice, bob y eva comparten la red. El switch «red» no aprende direcciones MAC y reenvía cada trama por todos sus puertos, como un hub o una wifi abierta: lo que alice envía a bob también le llega a eva. Las IPs y los nombres ya están configurados.",
+      "enlace": "#el-escenario",
+      "interfaces": {
+        "alice:eth0": "10.30.0.10/24",
+        "bob:eth0": "10.30.0.20/24",
+        "eva:eth0": "10.30.0.66/24"
+      },
+      "notas": {
+        "red": "ageing_time 0\n(reenvía todo a todos)",
+        "alice": "/trabajo",
+        "bob": "/trabajo",
+        "eva": "/trabajo"
+      }
+    },
+    {
+      "corto": "0",
+      "titulo": "Puesta en marcha: eva escucha",
+      "texto": "Una terminal por equipo. En eva, tshark muestra el contenido de todo lo que va al puerto 5000, el que se usa para enviar ficheros con nc: «nc -l 5000 > fichero» en el que recibe y «nc -N destino 5000 < fichero» en el que envía.",
+      "enlace": "#puesta-en-marcha",
+      "notas": {
+        "eva": "/trabajo\ncaptura: tshark puerto 5000"
+      }
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · La carta en claro",
+      "texto": "alice envía carta.txt a bob con nc, sin protección. bob la recibe y eva la lee entera en su captura sin que nadie lo note. La confidencialidad tiene que darla el contenido, no la red.",
+      "enlace": "#paso-1-la-red-no-protege-nada",
+      "notas": {
+        "alice": "carta.txt",
+        "bob": "carta.txt"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: carta.txt llega",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva lee «Querido Bob: Nos vemos a las 6…»",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Cifrado simétrico (AES-256 + PBKDF2)",
+      "texto": "alice cifra con openssl enc -aes-256-cbc -pbkdf2 y una contraseña que bob ya conoce. eva solo ve «Salted__» y bytes sin sentido; bob descifra con -d y la misma contraseña. El problema que queda: acordar la contraseña sin que eva la vea.",
+      "enlace": "#paso-2-cifrado-simetrico",
+      "notas": {
+        "alice": "carta.txt\ncarta.enc (AES-256-CBC)",
+        "bob": "carta.txt\ncarta.enc → carta_descifrada.txt"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: carta.enc, bob la descifra",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva captura carta.enc pero no puede leerla",
+          "estado": "bloqueado",
+          "hasta": "eva"
+        }
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · Codificar no es cifrar",
+      "texto": "Base64 (openssl enc -base64) convierte el fichero en texto, sin clave. eva reconoce el formato y lo decodifica con openssl enc -base64 -d -A: lee la carta igual que en el paso 1.",
+      "enlace": "#paso-3-codificar-no-es-cifrar",
+      "notas": {
+        "alice": "carta.txt\ncarta.enc (AES-256-CBC)\ncarta.b64 (Base64)",
+        "eva": "/trabajo\ncaptura: tshark puerto 5000\nbase64 -d → la carta"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: carta.b64",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva decodifica carta.b64 y lee la carta",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Par de claves RSA de bob",
+      "texto": "bob crea bob_private.pem (RSA 2048, protegida con pass phrase) y extrae bob_public.pem. Envía la pública a alice: eva también la captura, y no importa, porque es pública. La privada no sale nunca de bob.",
+      "enlace": "#paso-4-el-par-de-claves-de-bob",
+      "notas": {
+        "bob": "bob_private.pem (secreta)\nbob_public.pem",
+        "alice": "carta.txt · carta.enc · carta.b64\nbob_public.pem"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "bob",
+            "red",
+            "alice"
+          ],
+          "etiqueta": "bob → alice: bob_public.pem",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "bob",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva también la tiene: es pública",
+          "estado": "ok"
+        }
+      ]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · Cifrar con la clave pública de bob",
+      "texto": "alice cifra para_bob.txt con openssl pkeyutl -encrypt -pubin -inkey bob_public.pem (256 bytes de salida). Solo bob_private.pem lo descifra. Límite: con 2048 bits, RSA cifra como mucho 245 bytes de una vez.",
+      "enlace": "#paso-5-cifrar-con-la-clave-publica-del-destinatario",
+      "notas": {
+        "alice": "bob_public.pem\npara_bob.txt → para_bob.enc",
+        "bob": "bob_private.pem (secreta)\nbob_public.pem\npara_bob.enc → para_bob.txt"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: para_bob.enc, bob la descifra con su privada",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva no puede descifrarlo: la pública no descifra",
+          "estado": "bloqueado",
+          "hasta": "eva"
+        }
+      ]
+    },
+    {
+      "corto": "6",
+      "titulo": "Paso 6 · Cifrado híbrido",
+      "texto": "alice genera una clave de sesión aleatoria (openssl rand -hex 32), cifra con ella el informe (AES, rápido y sin límite) y cifra la clave de sesión con la pública de bob (RSA). bob descifra primero la clave y con ella el informe. Es lo que hace TLS.",
+      "enlace": "#paso-6-cifrado-hibrido",
+      "notas": {
+        "alice": "bob_public.pem\npara_bob.txt → para_bob.enc\nclave_sesion.txt → clave_sesion.enc (RSA)\ninforme.txt → informe.enc (AES)",
+        "bob": "bob_private.pem (secreta)\nbob_public.pem\npara_bob.enc → para_bob.txt\nclave_sesion.enc → clave_sesion.txt\ninforme.enc → informe.txt"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: informe.enc + clave_sesion.enc",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva no lee ni la clave ni el informe",
+          "estado": "bloqueado",
+          "hasta": "eva"
+        }
+      ]
+    },
+    {
+      "corto": "7",
+      "titulo": "Paso 7 · Firma digital",
+      "texto": "alice crea su par de claves, envía alice_public.pem a bob y firma con openssl dgst -sha256 -sign alice_private.pem. bob verifica con -verify alice_public.pem: «Verified OK» prueba autoría e integridad. Un carácter cambiado o una firma hecha por eva con su clave dan «Verification failure».",
+      "enlace": "#paso-7-firma-digital",
+      "notas": {
+        "alice": "alice_private.pem (secreta)\nalice_public.pem\nbob_public.pem\npara_bob.txt → para_bob.sig (firma)",
+        "bob": "bob_private.pem (secreta)\nbob_public.pem · alice_public.pem\npara_bob.txt + para_bob.sig\n→ Verified OK",
+        "eva": "/trabajo\ncaptura: tshark puerto 5000\neva_private.pem\nfalsa.txt + falsa.sig"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: para_bob.sig, Verified OK",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "eva",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "eva → bob: falsa.txt firmada por eva, Verification failure",
+          "estado": "bloqueado",
+          "hasta": "bob"
+        }
+      ]
+    },
+    {
+      "corto": "8",
+      "titulo": "Paso 8 · El contrato y el certificado de firma",
+      "texto": "lab-pdf crea contrato.pdf; un byte distinto cambia por completo su resumen. alice crea alice.crt, un certificado autofirmado para su clave (CA:FALSE, digitalSignature y nonRepudiation), y lo junta con la clave privada en alice.p12, protegido con contraseña.",
+      "enlace": "#paso-8-el-contrato-y-el-certificado-de-firma",
+      "notas": {
+        "alice": "alice_private.pem (secreta)\ncontrato.pdf\nalice.crt (autofirmado)\nalice.p12 (certificado + clave)"
+      }
+    },
+    {
+      "corto": "9",
+      "titulo": "Paso 9 · Firmar el PDF con pyHanko",
+      "texto": "pyhanko sign addsig incrusta en el PDF la firma, el certificado y un sello visible (campo Firma_Alice). pdfsig: la firma cubre todo salvo su propio hueco, es válida, pero el emisor del certificado es desconocido.",
+      "enlace": "#paso-9-firmar-el-pdf-con-pyhanko",
+      "notas": {
+        "alice": "alice.crt · alice.p12\ncontrato-firmado.pdf\n(Signature is Valid, issuer unknown)"
+      }
+    },
+    {
+      "corto": "10",
+      "titulo": "Paso 10 · Bob valida el contrato y lo firma",
+      "texto": "El PDF viaja con nc y eva lee el contrato: firmar no cifra. pyHanko en bob: sin confiar en nada, INVALID; con --trust alice.crt, VALID; con el importe cambiado, cryptographically unsound. bob crea bob.crt con la clave del paso 4 y añade una segunda firma que no invalida la de alice.",
+      "enlace": "#paso-10-bob-valida-el-contrato-y-lo-firma",
+      "notas": {
+        "bob": "bob_private.pem · bob.crt · bob.p12\nalice.crt (de confianza)\ncontrato-firmado-bob.pdf\n(dos firmas VALID)",
+        "eva": "/trabajo\ncaptura: tshark puerto 5000\nlee el texto del contrato"
+      },
+      "flujos": [
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "bob"
+          ],
+          "etiqueta": "alice → bob: contrato-firmado.pdf, VALID con --trust alice.crt",
+          "estado": "ok"
+        },
+        {
+          "ruta": [
+            "alice",
+            "red",
+            "eva"
+          ],
+          "etiqueta": "eva lee el contrato: la firma no da confidencialidad",
+          "estado": "ok"
+        }
+      ]
+    }
+  ]
+}

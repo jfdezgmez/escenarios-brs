@@ -1,0 +1,80 @@
+{
+  "titulo": "Práctica 5 · TACACS+",
+  "lienzo": [1000, 420],
+  "zonas": [
+    {"x": 20, "y": 15, "w": 960, "h": 390, "etiqueta": "Red de gestión · 10.44.0.0/24", "color": "azul"}
+  ],
+  "nodos": {
+    "tacacs": {"tipo": "servidor", "x": 170, "y": 130},
+    "equipo": {"tipo": "servidor", "x": 170, "y": 310, "etiqueta": "equipo (administrado)"},
+    "red": {"tipo": "switch", "x": 500, "y": 220},
+    "admin": {"tipo": "host", "x": 830, "y": 220}
+  },
+  "cables": [
+    {"a": "tacacs:eth0", "b": "red:e0"},
+    {"a": "equipo:eth0", "b": "red:e1"},
+    {"a": "admin:eth0", "b": "red:e2"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario: servidor TACACS+, equipo administrado y puesto de administración",
+      "texto": "tac_plus-ng y pam_tacplus están instalados sin configurar. El equipo administrado es un Linux con SSH que hace de dispositivo de red.",
+      "enlace": "#el-escenario",
+      "interfaces": {"tacacs:eth0": "10.44.0.10/24", "equipo:eth0": "10.44.0.20/24", "admin:eth0": "10.44.0.100/24"},
+      "notas": {"tacacs": "tac_plus-ng sin configurar", "equipo": "SSH con PAM (sin TACACS+)"}
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · El servidor TACACS+",
+      "texto": "tac_plus-ng.cfg: el equipo 10.44.0.20 con su secreto, el perfil administradores (shell, priv-lvl 15), el perfil operadores (deny) y los usuarios ana y pedro con resumen SHA-512. tacc desde equipo: ana autenticada y autorizada; pedro autenticado pero sin autorización. Con otro secreto o desde admin, fallo y nada en el registro.",
+      "enlace": "#paso-1-el-servidor-tacacs",
+      "notas": {"tacacs": "tac_plus-ng :49 (TCP)\ndevice equipo + secreto\nana → administradores\npedro → operadores"},
+      "flujos": [
+        {"ruta": ["equipo", "red", "tacacs"], "etiqueta": "tacc ana: Authentication OK, Authorization OK priv-lvl=15", "estado": "ok"},
+        {"ruta": ["equipo", "red", "tacacs"], "etiqueta": "tacc pedro: autenticado, Authorization FAILED", "estado": "bloqueado", "hasta": "tacacs"},
+        {"ruta": ["admin", "red", "tacacs"], "etiqueta": "desde un equipo no declarado: sin respuesta válida", "estado": "bloqueado", "hasta": "tacacs"}
+      ]
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Lo que viaja por la red",
+      "texto": "En la captura del puerto 49 solo se ve la cabecera: el cuerpo (usuario, contraseña, autorización) va cifrado con el secreto. Con -o tacplus.key, tshark lo descifra todo.",
+      "enlace": "#paso-2-lo-que-viaja-por-la-red",
+      "flujos": [
+        {"ruta": ["equipo", "red", "tacacs"], "etiqueta": "Authentication, Authorization: cuerpo cifrado (usuario incluido)", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · SSH en el equipo con TACACS+",
+      "texto": "Cuentas locales ana y pedro sin contraseña y emergencia con contraseña. /etc/pam.d/sshd (600): auth con pam_tacplus (done si acierta, ignore si el servidor no responde, die en otro caso), account con service=shell y session para la contabilidad. ana entra por SSH con la contraseña que comprueba el servidor.",
+      "enlace": "#paso-3-ssh-en-el-equipo-con-tacacs",
+      "notas": {"equipo": "sshd :22\nPAM: pam_tacplus (auth, account, session)\nana, pedro sin contraseña\nemergencia (local)"},
+      "flujos": [
+        {"ruta": ["admin", "red", "equipo", "red", "tacacs"], "etiqueta": "ssh ana@equipo: el equipo pregunta al servidor, entra", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Autorización y contabilidad",
+      "texto": "pedro da su contraseña correcta (login succeeded) pero el perfil operadores le deniega la consola: Connection closed. El registro muestra las tres A: login, permit/deny shell y el start/stop de la sesión de ana.",
+      "enlace": "#paso-4-autorizacion-y-contabilidad",
+      "notas": {"tacacs": "tac_plus-ng :49 (TCP)\nregistro: login · permit/deny · start/stop"},
+      "flujos": [
+        {"ruta": ["admin", "red", "equipo"], "etiqueta": "ssh pedro@equipo: autenticado, sin autorización", "estado": "bloqueado", "hasta": "equipo"}
+      ]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · Si el servidor no responde",
+      "texto": "Con el servidor en marcha, emergencia no entra: el servidor no la conoce (die). Con tac_plus-ng parado, pam_tacplus devuelve authinfo_unavail y PAM pasa a las cuentas locales: emergencia entra y ana no.",
+      "enlace": "#paso-5-si-el-servidor-no-responde",
+      "notas": {"tacacs": "tac_plus-ng parado"},
+      "flujos": [
+        {"ruta": ["admin", "red", "equipo"], "etiqueta": "servidor parado: emergencia entra con su contraseña local", "estado": "ok"},
+        {"ruta": ["admin", "red", "equipo"], "etiqueta": "servidor parado: ana no tiene contraseña local", "estado": "bloqueado", "hasta": "equipo"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "titulo": "Práctica 4 · RADIUS",
+  "lienzo": [1000, 480],
+  "zonas": [
+    {"x": 20, "y": 15, "w": 960, "h": 300, "etiqueta": "Laboratorio · 10.43.0.0/24", "color": "azul"},
+    {"x": 20, "y": 330, "w": 960, "h": 135, "etiqueta": "Red de gestión: Internet y vuestro equipo (127.0.0.1:3128)", "color": "gris"}
+  ],
+  "nodos": {
+    "radius": {"tipo": "servidor", "x": 180, "y": 130},
+    "red": {"tipo": "switch", "x": 500, "y": 130},
+    "cliente": {"tipo": "host", "x": 830, "y": 130},
+    "proxy": {"tipo": "servidor", "x": 500, "y": 260}
+  },
+  "cables": [
+    {"a": "radius:eth0", "b": "red:e0"},
+    {"a": "proxy:eth1", "b": "red:e1"},
+    {"a": "cliente:eth0", "b": "red:e2"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario: servidor RADIUS, proxy (NAS) y cliente",
+      "texto": "FreeRADIUS y Squid están instalados sin configurar. El proxy tiene además la red de gestión (eth0): sale a Internet y publica el 3128 en vuestro equipo. El cliente solo navega a través del proxy.",
+      "enlace": "#el-escenario",
+      "interfaces": {"radius:eth0": "10.43.0.10/24", "proxy:eth1": "10.43.0.1/24", "cliente:eth0": "10.43.0.100/24"},
+      "notas": {"radius": "FreeRADIUS sin configurar", "proxy": "Squid sin configurar\neth0: gestión e Internet"}
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · FreeRADIUS con un usuario",
+      "texto": "ana con Cleartext-Password al principio de users. freeradius -X escucha en el 1812 (autenticación) y el 1813 (contabilidad) y muestra cada decisión. radtest con el cliente localhost (secreto testing123): Access-Accept con abc123., Access-Reject con otra.",
+      "enlace": "#paso-1-freeradius-con-un-usuario",
+      "notas": {"radius": "freeradius -X :1812 :1813\nusers: ana (Cleartext)\nclients: localhost"}
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · El proxy, cliente de RADIUS",
+      "texto": "clients.conf: el proxy (10.43.0.1) con el secreto Secreto.NAS.2026. Con el secreto bueno, Access-Accept; con otro, o desde cliente (no es un NAS), el servidor no contesta. La captura muestra User-Name en claro y User-Password ofuscada, que tshark recupera si le das el secreto.",
+      "enlace": "#paso-2-el-proxy-cliente-de-radius",
+      "notas": {"radius": "freeradius -X :1812 :1813\nusers: ana (Cleartext)\nclients: localhost · proxy"},
+      "flujos": [
+        {"ruta": ["proxy", "red", "radius"], "etiqueta": "radtest con el secreto: Access-Accept (contraseña ofuscada)", "estado": "ok"},
+        {"ruta": ["proxy", "red", "radius"], "etiqueta": "otro secreto: Shared secret is incorrect, sin respuesta", "estado": "bloqueado", "hasta": "radius"},
+        {"ruta": ["cliente", "red", "radius"], "etiqueta": "equipo que no es NAS: unknown client, sin respuesta", "estado": "bloqueado", "hasta": "radius"}
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · Squid autentica contra RADIUS",
+      "texto": "De serie Squid da 403 al cliente. Con basic_radius_auth (servidor y secreto en /etc/squid/radius.conf, 640) y proxy_auth REQUIRED: sin credenciales 407, con ana/abc123. 200. FreeRADIUS exige Message-Authenticator (BlastRADIUS) y el auxiliar de Squid no lo envía: excepción solo para el NAS proxy. access.log registra el usuario.",
+      "enlace": "#paso-3-squid-autentica-contra-radius",
+      "notas": {
+        "radius": "freeradius -X :1812 :1813\nusers: ana (Cleartext)\nproxy: require_message_authenticator = no",
+        "proxy": "Squid :3128\nauth basic → RADIUS\naccess.log con usuario"
+      },
+      "flujos": [
+        {"ruta": ["cliente", "red", "proxy"], "etiqueta": "sin credenciales: 407 Proxy Authentication Required", "estado": "bloqueado", "hasta": "proxy"},
+        {"ruta": ["cliente", "red", "proxy", "red", "radius"], "etiqueta": "ana/abc123.: Access-Request → Access-Accept, 200", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Lo que viaja entre el usuario y el proxy",
+      "texto": "Entre cliente y proxy, la cabecera Proxy-Authorization: Basic YW5hOmFiYzEyMy4= lleva usuario y contraseña en Base64 en cada petición. RADIUS protege el tramo proxy–servidor, no el del usuario. Con el navegador de vuestro equipo (proxy 127.0.0.1:3128) aparece la ventana de credenciales.",
+      "enlace": "#paso-4-lo-que-viaja-entre-el-usuario-y-el-proxy",
+      "flujos": [
+        {"ruta": ["cliente", "red", "proxy"], "etiqueta": "Basic en claro (Base64): ana:abc123. en cada petición", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "5",
+      "titulo": "Paso 5 · Contraseñas como resumen en el servidor",
+      "texto": "openssl passwd -6 genera un resumen SHA-512 con sal; Crypt-Password lo sustituye en users. Funciona igual porque con PAP el servidor recupera la contraseña y calcula su resumen. Al final, FreeRADIUS queda como servicio.",
+      "enlace": "#paso-5-contrasenas-como-resumen-en-el-servidor",
+      "notas": {"radius": "freeradius (servicio) :1812 :1813\nusers: ana (Crypt-Password $6$)\nproxy: require_message_authenticator = no"}
+    }
+  ]
+}

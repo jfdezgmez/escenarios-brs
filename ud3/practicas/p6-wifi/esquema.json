@@ -1,0 +1,69 @@
+{
+  "titulo": "Práctica 6 · Redes inalámbricas",
+  "lienzo": [1000, 520],
+  "zonas": [
+    {"x": 20, "y": 15, "w": 960, "h": 480, "etiqueta": "Laboratorio · 10.45.0.0/24", "color": "azul"}
+  ],
+  "nodos": {
+    "radius": {"tipo": "servidor", "x": 170, "y": 120},
+    "impostor": {"tipo": "servidor", "x": 500, "y": 120},
+    "atacante": {"tipo": "atacante", "x": 830, "y": 120},
+    "red": {"tipo": "switch", "x": 500, "y": 290},
+    "ap": {"tipo": "host", "x": 500, "y": 430}
+  },
+  "cables": [
+    {"a": "radius:eth0", "b": "red:e0"},
+    {"a": "impostor:eth0", "b": "red:e1"},
+    {"a": "ap:eth0", "b": "red:e2"},
+    {"a": "atacante:eth0", "b": "red:e3"}
+  ],
+  "pasos": [
+    {
+      "corto": "Inicio",
+      "titulo": "Escenario: RADIUS legítimo, RADIUS falso, punto de acceso y atacante",
+      "texto": "FreeRADIUS está sin configurar en radius y en impostor. El punto de acceso (ap) usa eapol_test para hacer de AP (NAS) y de cliente a la vez. El atacante rompe sin conexión un handshake WPA2-PSK: no usa la red.",
+      "enlace": "#el-escenario",
+      "interfaces": {"radius:eth0": "10.45.0.10/24", "impostor:eth0": "10.45.0.20/24", "ap:eth0": "10.45.0.1/24", "atacante:eth0": "10.45.0.100/24"},
+      "notas": {"radius": "FreeRADIUS sin configurar", "impostor": "RADIUS falso sin configurar", "ap": "eapol_test = AP + suplicante", "atacante": "aircrack-ng (sin conexión)"}
+    },
+    {
+      "corto": "1",
+      "titulo": "Paso 1 · Una wifi de empresa con 802.1X (PEAP)",
+      "texto": "radius tiene su CA y un certificado (CN radius.bastionado.isc), EAP con PEAP-MSCHAPv2, la usuaria ana y el ap como cliente (secreto Secreto.NAS.2026). Desde ap, eapol_test con peap.conf (ca_cert y domain_suffix_match) autentica a ana: SUCCESS y una clave de 32 bytes por sesión.",
+      "enlace": "#paso-1-una-wifi-de-empresa-con-8021x-peap",
+      "notas": {"radius": "freeradius -X\nEAP: PEAP-MSCHAPv2\nusers: ana · client: ap", "ap": "eapol_test peap.conf\nvalida el certificado"},
+      "flujos": [
+        {"ruta": ["ap", "red", "radius"], "etiqueta": "PEAP validando: EAP-Success, clave de sesión", "estado": "ok"}
+      ]
+    },
+    {
+      "corto": "2",
+      "titulo": "Paso 2 · Por qué el cliente debe validar el certificado",
+      "texto": "impostor es un RADIUS falso con un certificado autofirmado. Un cliente que NO valida (sin ca_cert) se conecta a él y le entrega el reto y la respuesta MSCHAPv2 de ana. Un cliente que SÍ valida rechaza el certificado: el túnel TLS ni se abre y el impostor no ve nada.",
+      "enlace": "#paso-2-por-que-el-cliente-debe-validar-el-certificado",
+      "notas": {"impostor": "RADIUS falso\ncertificado autofirmado", "ap": "sin validar: entrega el reto\nvalidando: rechaza"},
+      "flujos": [
+        {"ruta": ["ap", "red", "impostor"], "etiqueta": "sin validar: el RADIUS falso captura el reto MSCHAPv2 de ana", "estado": "ok"},
+        {"ruta": ["ap", "red", "impostor"], "etiqueta": "validando: certificado no fiable, el cliente corta (FAILURE)", "estado": "bloqueado", "hasta": "red"}
+      ]
+    },
+    {
+      "corto": "3",
+      "titulo": "Paso 3 · EAP-TLS con certificado de cliente",
+      "texto": "La CA de radius emite un certificado para ana (clientAuth). Con eap=TLS, ana se autentica sin contraseña: SUCCESS y cifrado ECDHE-RSA-AES256-GCM-SHA384. Un certificado de cliente que la CA no ha firmado se rechaza: la autenticación es mutua.",
+      "enlace": "#paso-3-eap-tls-con-certificado-de-cliente",
+      "notas": {"radius": "ca_file = CA.pem\nvalida el certificado de cliente", "ap": "eap=TLS con ana.crt"},
+      "flujos": [
+        {"ruta": ["ap", "red", "radius"], "etiqueta": "EAP-TLS con el certificado de ana: SUCCESS", "estado": "ok"},
+        {"ruta": ["ap", "red", "radius"], "etiqueta": "certificado de cliente no firmado por la CA: FAILURE", "estado": "bloqueado", "hasta": "radius"}
+      ]
+    },
+    {
+      "corto": "4",
+      "titulo": "Paso 4 · Romper un WPA2-PSK sin conexión",
+      "texto": "lab-wpa-captura genera el handshake de la red doméstica bastionado-casa. aircrack-ng prueba un diccionario contra la captura, sin tocar la red: rompe la frase débil (familia2024) y no la frase larga (mko0-Nji9-bhu8-vfr4). WPA3-Personal (SAE) impide este ataque sin conexión.",
+      "enlace": "#paso-4-romper-un-wpa2-psk-sin-conexion",
+      "notas": {"atacante": "lab-wpa-captura → captura.pcap\naircrack-ng -w diccionario\ndébil: KEY FOUND · larga: KEY NOT FOUND"}
+    }
+  ]
+}

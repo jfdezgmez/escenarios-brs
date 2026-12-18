@@ -1,0 +1,13 @@
+# Carpetas que genera Containerlab al desplegar
+clab-*/
+.*.clab.yml.bak
+*.clab.yml.bak
+
+# Lo que generáis en las prácticas (claves, certificados, mensajes, capturas): solo se sube el LEEME.txt
+practicas/*/trabajo/*/*
+!practicas/*/trabajo/*/LEEME.txt
+*.pcap
+*.pcapng
+
+# Web de la documentación generada con mkdocs build
+site/

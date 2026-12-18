@@ -1,0 +1,80 @@
+# Práctica 2 · Certificados digitales: servidor y cliente
+# Una autoridad de certificación propia (ca) firma el certificado del servidor web (www) y,
+# después, el de la intranet que www publica como proxy inverso y el certificado de cliente
+# de Ana, que www exige para entrar en la intranet.
+#
+#      ca (10.32.0.10)     www (eth1 10.32.0.80)     cliente (10.32.0.100)
+#            \                  |                       /
+#             +---------------- red -------------------+
+#                               |
+#                        www (eth2 10.32.1.1) ---- intranet (10.32.1.80)
+#
+#   www tiene además la red de gestión (eth0): por ella publica su HTTPS en vuestro equipo
+#   y sale a Internet. La intranet está en su propia red: solo se llega a ella por www.
+#
+#   Desplegar:  sudo containerlab deploy -t p2-certificados.clab.yml
+#   Entrar:     docker exec -it ca bash      (empieza en /trabajo)
+#   Navegador:  https://www.bastionado.localhost:8443        (paso 5)
+#               https://intranet.bastionado.localhost:8443   (paso 11)
+#   Destruir:   sudo containerlab destroy -t p2-certificados.clab.yml --cleanup
+# Lo que guardéis en /trabajo de cada equipo está en trabajo/<equipo>/ de esta carpeta.
+name: ud3-p2-certificados
+prefix: ""
+
+mgmt:
+  network: clab-ud3-p2
+  ipv4-subnet: 172.20.42.0/24
+
+topology:
+  groups:
+    # Nodos sin red de gestión: sus interfaces de datos empiezan en eth0
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      network-mode: none
+
+  nodes:
+    red:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+
+    ca:
+      group: lab
+      binds: [trabajo/ca:/trabajo]
+      exec:
+        - ip addr add 10.32.0.10/24 dev eth0
+        - lab-hosts "10.32.0.80 www.bastionado.isc www intranet.bastionado.isc" "10.32.0.100 cliente"
+
+    # Con red de gestión (eth0): publica el 443 en 127.0.0.1:8443 de vuestro equipo
+    www:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      binds: [trabajo/www:/trabajo]
+      ports: [127.0.0.1:8443:443]
+      exec:
+        - ip addr add 10.32.0.80/24 dev eth1
+        - ip addr add 10.32.1.1/24 dev eth2
+        - lab-hosts "10.32.0.10 ca" "10.32.0.100 cliente" "10.32.0.80 www.bastionado.isc" "10.32.1.80 intranet"
+
+    # La aplicación: ya configurada (carpeta intranet/ de la práctica)
+    intranet:
+      group: lab
+      binds:
+        - intranet/intranet.conf:/etc/nginx/sites-enabled/intranet.conf:ro
+        - intranet/usuarios.htpasswd:/etc/nginx/usuarios.htpasswd:ro
+      exec:
+        - ip addr add 10.32.1.80/24 dev eth0
+        - nginx
+
+    cliente:
+      group: lab
+      binds: [trabajo/cliente:/trabajo]
+      exec:
+        - ip addr add 10.32.0.100/24 dev eth0
+        - lab-hosts "10.32.0.10 ca" "10.32.0.80 www.bastionado.isc www intranet.bastionado.isc"
+
+  links:
+    - endpoints: ["ca:eth0", "red:e0"]
+    - endpoints: ["www:eth1", "red:e1"]
+    - endpoints: ["cliente:eth0", "red:e2"]
+    - endpoints: ["www:eth2", "intranet:eth0"]

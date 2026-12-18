@@ -1,0 +1,70 @@
+# Práctica 6 · Redes inalámbricas (opcional)
+# Seguridad de una red wifi sin radio: 802.1X/EAP contra RADIUS y el handshake de WPA2-PSK.
+#
+#   radius (10.45.0.10)   impostor (10.45.0.20)   atacante (10.45.0.100)
+#          \                   |                      /
+#           +--------------- red ------------------+
+#                              |
+#                      ap (10.45.0.1)
+#
+#   radius     servidor RADIUS legítimo (FreeRADIUS) con su CA y su certificado
+#   impostor   servidor RADIUS falso, con un certificado autofirmado
+#   ap         punto de acceso: con eapol_test hace de AP (NAS) y de cliente (suplicante)
+#   atacante   rompe sin conexión un handshake WPA2-PSK con aircrack-ng (no usa la red)
+#
+#   Desplegar:  sudo containerlab deploy -t p6-wifi.clab.yml
+#   Entrar:     docker exec -it radius bash      (empieza en /trabajo)
+#   Destruir:   sudo containerlab destroy -t p6-wifi.clab.yml --cleanup
+# FreeRADIUS está instalado sin configurar: la configuración se pierde al destruir.
+name: ud3-p6-wifi
+prefix: ""
+
+mgmt:
+  network: clab-ud3-p6
+  ipv4-subnet: 172.20.41.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      network-mode: none
+
+  nodes:
+    red:
+      group: lab
+      exec: [lab-switch e0 e1 e2 e3]
+
+    radius:
+      group: lab
+      binds: [trabajo/radius:/trabajo]
+      exec:
+        - ip addr add 10.45.0.10/24 dev eth0
+        - lab-hosts "10.45.0.10 radius" "10.45.0.20 impostor" "10.45.0.1 ap" "10.45.0.100 atacante"
+
+    impostor:
+      group: lab
+      binds: [trabajo/impostor:/trabajo]
+      exec:
+        - ip addr add 10.45.0.20/24 dev eth0
+        - lab-hosts "10.45.0.10 radius" "10.45.0.20 impostor" "10.45.0.1 ap" "10.45.0.100 atacante"
+
+    ap:
+      group: lab
+      binds: [trabajo/ap:/trabajo]
+      exec:
+        - ip addr add 10.45.0.1/24 dev eth0
+        - lab-hosts "10.45.0.10 radius" "10.45.0.20 impostor" "10.45.0.1 ap" "10.45.0.100 atacante"
+
+    atacante:
+      group: lab
+      binds: [trabajo/atacante:/trabajo]
+      exec:
+        - ip addr add 10.45.0.100/24 dev eth0
+        - lab-hosts "10.45.0.10 radius" "10.45.0.20 impostor" "10.45.0.1 ap" "10.45.0.100 atacante"
+
+  links:
+    - endpoints: ["radius:eth0", "red:e0"]
+    - endpoints: ["impostor:eth0", "red:e1"]
+    - endpoints: ["ap:eth0", "red:e2"]
+    - endpoints: ["atacante:eth0", "red:e3"]

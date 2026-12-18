@@ -1,0 +1,58 @@
+# Práctica 5 · Autenticación: TACACS+
+# Quién puede administrar el equipo de red lo decide el servidor TACACS+ (tac_plus-ng): el
+# equipo le pregunta al entrar cada administrador (autenticación), si puede tener una consola
+# (autorización) y le informa de cada sesión (contabilidad).
+#
+#   tacacs (10.44.0.10)   equipo (10.44.0.20)   admin (10.44.0.100)
+#          \                    |                    /
+#           +----------------- red ----------------+
+#
+#   equipo hace de dispositivo de red: un Linux con SSH que autentica con pam_tacplus.
+#   Desplegar:  sudo containerlab deploy -t p5-tacacs.clab.yml
+#   Entrar:     docker exec -it tacacs bash      (empieza en /trabajo)
+#   Destruir:   sudo containerlab destroy -t p5-tacacs.clab.yml --cleanup
+# tac_plus-ng y pam_tacplus están instalados sin configurar: la configuración se pierde al destruir.
+name: ud3-p5-tacacs
+prefix: ""
+
+mgmt:
+  network: clab-ud3-p5
+  ipv4-subnet: 172.20.47.0/24
+
+topology:
+  groups:
+    lab:
+      kind: linux
+      image: ghcr.io/jfdezgmez/bastionado-ud3:latest
+      network-mode: none
+
+  nodes:
+    red:
+      group: lab
+      exec: [lab-switch e0 e1 e2]
+
+    tacacs:
+      group: lab
+      binds: [trabajo/tacacs:/trabajo]
+      exec:
+        - ip addr add 10.44.0.10/24 dev eth0
+        - lab-hosts "10.44.0.10 tacacs" "10.44.0.20 equipo" "10.44.0.100 admin"
+
+    equipo:
+      group: lab
+      binds: [trabajo/equipo:/trabajo]
+      exec:
+        - ip addr add 10.44.0.20/24 dev eth0
+        - lab-hosts "10.44.0.10 tacacs" "10.44.0.20 equipo" "10.44.0.100 admin"
+
+    admin:
+      group: lab
+      binds: [trabajo/admin:/trabajo]
+      exec:
+        - ip addr add 10.44.0.100/24 dev eth0
+        - lab-hosts "10.44.0.10 tacacs" "10.44.0.20 equipo" "10.44.0.100 admin"
+
+  links:
+    - endpoints: ["tacacs:eth0", "red:e0"]
+    - endpoints: ["equipo:eth0", "red:e1"]
+    - endpoints: ["admin:eth0", "red:e2"]

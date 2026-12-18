@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Crea un PDF de una página con el texto indicado (no hay LibreOffice en el laboratorio).
+
+Uso:  lab-pdf fichero.pdf "Primera línea" "Segunda línea" ...
+      lab-pdf fichero.pdf < texto.txt        (una línea del texto por línea del PDF)
+"""
+import sys
+
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+    print(__doc__.strip())
+    sys.exit(1)
+salida = sys.argv[1]
+lineas = sys.argv[2:] or sys.stdin.read().splitlines()
+
+
+def texto_pdf(t):
+    # Helvetica con WinAnsiEncoding: admite tildes y eñes (Latin-1)
+    b = t.encode("cp1252", "replace")
+    return b.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+cuerpo = b"BT /F1 13 Tf 16 TL 72 770 Td\n"
+for i, linea in enumerate(lineas):
+    if i == 0:
+        cuerpo += b"/F1 18 Tf (" + texto_pdf(linea) + b") Tj T* T* /F1 12 Tf\n"
+    else:
+        cuerpo += b"(" + texto_pdf(linea) + b") Tj T*\n"
+cuerpo += b"ET\n"
+
+objetos = [
+    b"<< /Type /Catalog /Pages 2 0 R >>",
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+    b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    b"<< /Length %d >>\nstream\n" % len(cuerpo) + cuerpo + b"endstream",
+    b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+]
+pdf = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"
+posiciones = []
+for n, obj in enumerate(objetos, 1):
+    posiciones.append(len(pdf))
+    pdf += b"%d 0 obj\n" % n + obj + b"\nendobj\n"
+xref = len(pdf)
+pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objetos) + 1)
+for pos in posiciones:
+    pdf += b"%010d 00000 n \n" % pos
+pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objetos) + 1, xref)
+with open(salida, "wb") as f:
+    f.write(pdf)
+print(f"[lab-pdf] {salida}: 1 página, {len(lineas)} línea(s)")

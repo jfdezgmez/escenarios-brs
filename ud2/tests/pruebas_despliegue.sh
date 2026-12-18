@@ -40,7 +40,10 @@ ping_ok() { docker exec "$1" ping -c2 -W2 "$2"; }
 # Captura ESP en un nodo mientras otro hace ping; éxito si se ven paquetes ESP
 esp_visto() {
     local nodo_captura=$1 ifc=$2 origen=$3 destino=$4
-    docker exec "$nodo_captura" sh -c "timeout 8 tcpdump -c 2 -nni $ifc esp > /tmp/esp.txt 2>/dev/null" &
+    # El timeout va fuera del contenedor: con Docker rootless en Ubuntu/Mint, el perfil de
+    # AppArmor del anfitrión para tcpdump no deja que le lleguen señales desde dentro.
+    # Si no ve ESP, tcpdump se queda en el nodo hasta destruirlo, pero la prueba sigue.
+    timeout 10 docker exec "$nodo_captura" sh -c "tcpdump -l -c 2 -nni $ifc esp > /tmp/esp.txt 2>/dev/null" &
     local pid=$!
     sleep 1
     docker exec "$origen" ping -c4 -W1 "$destino" >/dev/null 2>&1

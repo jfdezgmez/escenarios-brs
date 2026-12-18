@@ -79,16 +79,19 @@ todos_en_marcha() {
 }
 
 # eva_captura FICHERO_ALICE TEXTO   alice envía el fichero a bob con nc mientras eva captura;
-# éxito si TEXTO aparece en lo que capturó eva
+# éxito si TEXTO aparece en lo que capturó eva.
+# Captura con tshark, que se para solo (-a duration), y no con «timeout tcpdump»: con
+# Docker rootless en Ubuntu/Mint, el perfil de AppArmor del anfitrión para tcpdump se
+# aplica dentro del contenedor y no deja que le lleguen señales (timeout no lo para).
 eva_captura() {
-    docker exec eva sh -c "timeout 8 tcpdump -U -nni eth0 -A 'tcp port 5000' > /tmp/eva.txt 2>/dev/null" &
+    docker exec eva sh -c "tshark -q -i eth0 -f 'tcp port 5000' -a duration:8 -w /tmp/eva.pcap 2>/dev/null" &
     local pid=$!
     sleep 2
     docker exec -d bob sh -c "nc -l 5000 > /tmp/recibido"
     sleep 1
     docker exec alice sh -c "cd /trabajo && nc -N bob 5000 < $1"
     wait $pid
-    docker exec eva grep -q "$2" /tmp/eva.txt
+    docker exec eva grep -aq "$2" /tmp/eva.pcap
 }
 
 # ---------------------------------------------------------------------------

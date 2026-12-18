@@ -50,6 +50,11 @@ RUN mkdir -p /etc/nginx/tls \
       -keyout /etc/nginx/tls/www.key -out /etc/nginx/tls/www.crt 2>/dev/null \
  && rm -f /etc/nginx/sites-enabled/default
 
+# Con algunas versiones de Docker (29 rootless, por ejemplo) «docker exec» arranca los procesos
+# con umask 0000 y lo que se crea queda con permisos 666/777: ssh rechaza su configuración y
+# dpkg-deb el directorio DEBIAN. La consola (docker exec -it NODO bash) recupera la habitual.
+RUN printf '\n# Permisos normales aunque docker exec llegue con umask 0000\numask 022\n' >> /etc/bash.bashrc
+
 COPY scripts/ /usr/local/bin/
 COPY nginx-www.conf /etc/nginx/conf.d/www.conf
 COPY charon-logging.conf /etc/strongswan.d/charon-logging-lab.conf

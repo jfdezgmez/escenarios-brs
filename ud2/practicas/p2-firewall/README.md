@@ -299,12 +299,14 @@ Y aplícalo a los cuatro hosts desde tu equipo:
 
 ```bash
 for h in adm1 dir1 sat1 www; do
-  docker cp fw-host.sh $h:/root/fw-host.sh
+  docker exec -i $h sh -c 'cat > /root/fw-host.sh' < fw-host.sh
   docker exec $h bash /root/fw-host.sh
 done
 # Solo en www: el servicio web debe aceptar conexiones
 docker exec www iptables -A INPUT -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT
 ```
+
+(El fichero se copia con `docker exec -i ... cat >` porque `docker cp` hacia un contenedor falla con Docker rootless, como en los equipos del instituto: `failed to Lchown`.)
 
 **Por qué cada regla.**
 
